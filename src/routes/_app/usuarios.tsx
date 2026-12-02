@@ -1,3 +1,6 @@
+import { ConfiguracaoLoja } from "@/components/configuracao-loja";
+import { lerPaginas } from "@/lib/paginacao";
+import { PermissoesPorUsuario } from "@/components/permissoes-por-usuario";
 import { SearchSelect } from "@/components/ui/search-select";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
@@ -71,6 +74,7 @@ function UsuariosPage() {
   const { papeis } = usePapeis();
   const queryClient = useQueryClient();
   const isAdmin = roles.includes("admin");
+  const [secao, setSecao] = useState("usuarios");
   const [form, setForm] = useState<Form | null>(null);
   const [excluir, setExcluir] = useState<Row | null>(null);
 
@@ -78,9 +82,14 @@ function UsuariosPage() {
     queryKey: ["profiles", "admin"],
     enabled: !!client,
     queryFn: async () => {
-      const { data, error } = await client!.from("profiles").select("*").order("nome");
-      if (error) throw new Error(error.message);
-      return (data ?? []) as Row[];
+      return lerPaginas<Row>((inicio, fim) =>
+        client!
+          .from("profiles")
+          .select("id,nome,email,telefone,ativo,cadastro_status")
+          .order("nome")
+          .order("id")
+          .range(inicio, fim),
+      );
     },
   });
 
@@ -88,9 +97,14 @@ function UsuariosPage() {
     queryKey: ["user_roles", "admin"],
     enabled: !!client,
     queryFn: async () => {
-      const { data, error } = await client!.from("user_roles").select("user_id, role");
-      if (error) throw new Error(error.message);
-      return (data ?? []) as Row[];
+      return lerPaginas<Row>((inicio, fim) =>
+        client!
+          .from("user_roles")
+          .select("user_id,role")
+          .order("user_id")
+          .order("role")
+          .range(inicio, fim),
+      );
     },
   });
 
@@ -98,12 +112,14 @@ function UsuariosPage() {
     queryKey: ["representantes", "usuarios"],
     enabled: !!client,
     queryFn: async () => {
-      const { data, error } = await client!
-        .from("representantes")
-        .select("id, nome, profile_id, ativo")
-        .order("nome");
-      if (error) throw new Error(error.message);
-      return (data ?? []) as Row[];
+      return lerPaginas<Row>((inicio, fim) =>
+        client!
+          .from("representantes")
+          .select("id,nome,profile_id,ativo")
+          .order("nome")
+          .order("id")
+          .range(inicio, fim),
+      );
     },
   });
 
@@ -221,11 +237,44 @@ function UsuariosPage() {
       }
     >
       <div className="space-y-4">
-        <CadastrosRepresentantes />
-        <ConfiguracoesRepresentantes />
-        <PapeisAdmin />
-        <MenusPorPerfil />
-        <CentrosPorUsuario />
+        <nav className="flex flex-wrap gap-2" aria-label="Configurações de usuários">
+          {[
+            ["usuarios", "Usuários"],
+            ["cadastros", "Cadastros pendentes"],
+            ["representantes", "Lojas e comissão"],
+            ["papeis", "Papéis e regras do grupo"],
+            ["excecoes", "Exceções por usuário"],
+            ["lojas", "Acesso às lojas"],
+            ["regras", "Regras gerais por loja"],
+          ].map(([codigo, label]) => (
+            <Button
+              key={codigo}
+              variant={secao === codigo ? "default" : "secondary"}
+              aria-pressed={secao === codigo}
+              onClick={() => setSecao(codigo!)}
+            >
+              {label}
+            </Button>
+          ))}
+        </nav>
+        {secao === "cadastros" && <CadastrosRepresentantes />}
+        {secao === "representantes" && <ConfiguracoesRepresentantes />}
+        {secao === "papeis" && (
+          <>
+            <PapeisAdmin />
+            <MenusPorPerfil />
+          </>
+        )}
+        {secao === "excecoes" && isAdmin && (
+          <PermissoesPorUsuario
+            usuarios={(profiles.data ?? []).map((p) => ({
+              id: String(p["id"]),
+              nome: String(p["nome"] || "Usuário sem nome"),
+            }))}
+          />
+        )}
+        {secao === "lojas" && <CentrosPorUsuario />}
+        {secao === "regras" && isAdmin && <ConfiguracaoLoja somenteRegras />}
         {!isAdmin ? (
           <p className="text-xs text-muted-foreground">
             Somente perfis <strong>admin</strong> podem cadastrar, editar, excluir usuários ou
@@ -233,7 +282,9 @@ function UsuariosPage() {
           </p>
         ) : null}
 
-        <div className="rounded-lg border border-border bg-card">
+        <div
+          className={secao === "usuarios" ? "rounded-lg border border-border bg-card" : "hidden"}
+        >
           {profiles.isLoading || userRoles.isLoading ? (
             <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
               <Loader2 className="size-4 animate-spin" /> Carregando...

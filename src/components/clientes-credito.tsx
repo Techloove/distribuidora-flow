@@ -57,7 +57,7 @@ export function CadastrarClienteRepresentante() {
     },
     onSuccess: () => {
       toast.success(
-        "Cliente cadastrado e enviado para revisão. O administrador definirá a rota e liberará o cadastro; você já pode preparar o pedido.",
+        "Cliente cadastrado e enviado para revisão. Uma conta autorizada revisará a rota e liberará o cadastro; você já pode preparar o pedido.",
       );
       setAberto(false);
       setForm({});
@@ -98,7 +98,7 @@ export function CadastrarClienteRepresentante() {
       <h2 className="font-semibold">Novos clientes da minha carteira</h2>
       <p className="my-2 text-sm text-muted-foreground">
         Informe os dados do cliente e a loja em que você pode atender. Sua carteira será vinculada
-        automaticamente; rota e limite serão revisados pelo administrador. Você já pode preencher,
+        automaticamente; rota e limite serão revisados conforme as permissões de cadastro. Você já pode preencher,
         imprimir e enviar pedidos para aprovação de cadastro; a aprovação e confirmação da venda
         aguardam a liberação do cliente.
       </p>
@@ -114,7 +114,7 @@ export function CadastrarClienteRepresentante() {
             <DialogTitle>Cadastrar cliente</DialogTitle>
             <DialogDescription>
               Preencha os dados que você conhece. Apenas nome, CPF/CNPJ e loja são obrigatórios.
-              Rota, crédito e aprovação ficam com o administrador.
+              Rota, crédito e liberação dependem das permissões de revisão de cadastro.
             </DialogDescription>
           </DialogHeader>
           <form
@@ -274,8 +274,8 @@ export function CreditosClientesPendentes() {
       </h2>
       <p className="text-sm text-muted-foreground">
         Revise os cadastros feitos por representantes. Eles podem ter pedidos aguardando aprovação
-        de cadastro. O limite permanece zero até a liberação. Apenas administradores podem definir o
-        valor. Abra o cadastro completo para conferir identificação, contato, endereço, rota e
+        de cadastro. O limite permanece zero até a liberação. O administrador ou uma conta com liberação específica pode definir o
+        valor pela revisão autorizada. Abra o cadastro completo para conferir identificação, contato, endereço, rota e
         limite antes de salvar.
       </p>
       {q.error && (

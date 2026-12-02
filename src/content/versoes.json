@@ -1,5 +1,16 @@
 [
   {
+    "versao": "1.71.0",
+    "data": "2026-12-02",
+    "titulo": "Regras por papel com exceções individuais e liberações comerciais configuráveis",
+    "motivo": "Configurar regras comerciais por grupo e liberar exceções individuais sem conceder acesso administrativo completo.",
+    "novidades": [
+      "Usuários e papéis organiza padrões do grupo, exceções individuais com herança, acesso às lojas e parâmetros comerciais por loja. Pesquisa por regra e resultado efetivo facilitam a conferência.",
+      "As fases386 a389 configuram alcance de vendas e carteiras, revisão delegada de clientes e dispensas específicas de limite, atraso, ausência de limite, desconto, margem e estoque. Mantêm avisos, auditoria, acesso às lojas e validações de integridade.",
+      "A instalação SQL única é necessária para ativar os novos controles no servidor. As permissões novas de ampliação de acesso começam bloqueadas; criação, edição e confirmação de pedidos e o tratamento legado de limite zero conservam o comportamento anterior."
+    ]
+  },
+  {
     "versao": "1.70.1",
     "data": "2026-12-02",
     "titulo": "Prioriza o representante do cliente nos novos pedidos e orçamentos",

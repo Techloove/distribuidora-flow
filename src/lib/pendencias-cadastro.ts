@@ -75,7 +75,7 @@ export const PENDENCIAS_COMERCIAIS_CLIENTE = [
     sem: "Sem limite (vazio ou zero)",
     com: "Com limite cadastrado",
     detalhe:
-      "Limite de crédito não informado ou igual a zero. Somente o administrador pode definir o limite.",
+      "Limite de crédito não informado ou igual a zero. A definição do limite exige liberação para revisão de crédito.",
   },
 ] as const;
 export type FiltroPendenciaCliente = (typeof PENDENCIAS_COMERCIAIS_CLIENTE)[number]["filtro"];

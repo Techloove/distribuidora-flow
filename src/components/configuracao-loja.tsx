@@ -54,9 +54,11 @@ const campos: Record<string, { label: string; tipo: "boolean" | "number" | "comi
 export function ConfiguracaoLoja({
   lojaInicial = "",
   cidadeInicial = "",
+  somenteRegras = false,
 }: {
   lojaInicial?: string;
   cidadeInicial?: string;
+  somenteRegras?: boolean;
 }) {
   const { client, user, canManage } = useSupabase();
   const acesso = useCentrosPermitidos();
@@ -97,34 +99,34 @@ export function ConfiguracaoLoja({
           editar={canManage && permissoes.pode("configuracao_rotinas_editar")}
         />
       )}
-      {valida && canManage && permissoes.pode("configuracao_rotinas_editar") && (
+      {!somenteRegras && valida && canManage && permissoes.pode("configuracao_rotinas_editar") && (
         <VendedoresIntermediacao key={`vendedores-${valida}`} loja={valida} />
       )}
-      {valida && canManage && permissoes.pode("configuracao_rotinas_editar") && (
+      {!somenteRegras && valida && canManage && permissoes.pode("configuracao_rotinas_editar") && (
         <ProvedorFiscalLoja key={`provedor-fiscal-${valida}`} loja={valida} />
       )}
-      {valida && canManage && permissoes.pode("configuracao_rotinas_editar") && (
+      {!somenteRegras && valida && canManage && permissoes.pode("configuracao_rotinas_editar") && (
         <FiscalLoja
           key={`fiscal-${valida}`}
           loja={valida}
           editar={permissoes.pode("configuracao_rotinas_editar")}
         />
       )}
-      {valida && (
+      {!somenteRegras && valida && (
         <CatalogoLoja
           key={valida}
           loja={valida}
           nome={acesso.lista.find((l) => l.id === valida)?.nome ?? ""}
         />
       )}
-      {valida && (
+      {!somenteRegras && valida && (
         <FreteVolumeLoja
           key={`frete-${valida}`}
           loja={valida}
           cidadeInicial={valida === lojaInicial ? cidadeInicial : ""}
         />
       )}
-      {valida && (
+      {!somenteRegras && valida && (
         <div className="rounded-xl border p-4 space-y-3">
           <h3 className="font-semibold">Promoções e descontos por peso</h3>
           <p className="text-sm text-muted-foreground">
@@ -148,7 +150,7 @@ export function ConfiguracaoLoja({
           </div>
         </div>
       )}
-      {valida && <CobrancaCentros lojaId={valida} />}
+      {!somenteRegras && valida && <CobrancaCentros lojaId={valida} />}
     </section>
   );
 }

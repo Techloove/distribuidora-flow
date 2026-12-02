@@ -83,7 +83,7 @@ export function ImprimirPedidos({
         }
         return resultado;
       };
-      const [clientes, produtos, centros, representantes, formas, rotas] = await Promise.all([
+      const [clientesBase, produtos, centros, representantes, formas, rotas] = await Promise.all([
         lookup(
           "clientes",
           pedidos.map((p) => p["cliente_id"]),
@@ -132,6 +132,26 @@ export function ImprimirPedidos({
           "id, nome",
         ),
       ]);
+      const clientes = [...clientesBase];
+      const codigosConferidos = new Set<string>();
+      if (pedidos.some((p) => !clientes.some((c) => c["id"] === p["cliente_id"]))) {
+        for (let i = 0; i < ids.length; i += 500) {
+          const { data, error } = await client.rpc("clientes_dos_pedidos_387", {
+            _pedidos: ids.slice(i, i + 500),
+          });
+          if (error) throw new Error(error.message);
+          for (const c of (data ?? []) as PrintRow[]) {
+            if (!clientes.some((x) => x["id"] === c["id"])) {
+              if (c["pessoa_id"] && !String(c["codigo"] ?? "").trim())
+                throw new Error(
+                  "Não foi possível conferir o código do cliente no Cadastro unificado.",
+                );
+              clientes.push(c);
+              codigosConferidos.add(String(c["id"]));
+            }
+          }
+        }
+      }
       const pessoas = await lookup(
         "pessoas",
         clientes.map((c) => c["pessoa_id"]),
@@ -139,7 +159,7 @@ export function ImprimirPedidos({
       );
       const pessoasPorId = new Map(pessoas.map((p) => [String(p["id"]), p]));
       const clientesImpressao = clientes.map((c) => {
-        if (!c["pessoa_id"]) return c;
+        if (!c["pessoa_id"] || codigosConferidos.has(String(c["id"]))) return c;
         const codigo = String(pessoasPorId.get(String(c["pessoa_id"]))?.["codigo"] ?? "").trim();
         if (!codigo)
           throw new Error(

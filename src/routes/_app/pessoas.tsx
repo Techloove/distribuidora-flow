@@ -1,3 +1,4 @@
+import { RevisarClienteDelegado } from "@/components/revisar-cliente-delegado";
 import { cpfCnpjBr } from "@/lib/formatacao";
 import { salvarRevisaoCadastroCliente } from "@/lib/revisao-cadastro-cliente";
 import { SearchSelect } from "@/components/ui/search-select";
@@ -355,6 +356,7 @@ function PessoasPage() {
       description="Um único cadastro por pessoa ou empresa. Marque as funções (cliente, fornecedor, representante, usuário) e o sistema replica automaticamente nos módulos correspondentes."
     >
       {representante && <CadastrarClienteRepresentante />}
+      <RevisarClienteDelegado />
       {roles.includes("admin") && <CreditosClientesPendentes />}
       {!pessoa && (cliente || fornecedor || pedido) && (vinculo.isPending || vinculo.isError) ? (
         <p role="status" className="p-4 text-sm">

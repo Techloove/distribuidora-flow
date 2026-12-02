@@ -2,8 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -14,97 +14,102 @@ import {
 import { usePapeis } from "@/lib/papeis";
 import { MENUS_PADRAO, MODULOS, normalizarModulo, PAPEIS_TOTAIS } from "@/lib/permissoes";
 import { useSupabase, type AppRole } from "@/lib/supabase-provider";
+import {
+  correspondePermissao,
+  textoBuscaPermissao,
+  useCatalogoPermissoes,
+} from "@/lib/catalogo-permissoes";
 
 export function MenusPorPerfil() {
-  const { client, roles } = useSupabase();
-  const queryClient = useQueryClient();
-  const isAdmin = roles.includes("admin");
+  const { client, roles, user } = useSupabase();
+  const qc = useQueryClient();
+  const admin = roles.includes("admin");
   const { papeis } = usePapeis();
   const editaveis = papeis.filter((p) => !PAPEIS_TOTAIS.includes(p.codigo as AppRole));
-  const [papel, setPapel] = useState<AppRole>("representante");
-  const [selecionados, setSelecionados] = useState<string[]>([]);
-  const [acoes, setAcoes] = useState<string[]>([]);
-  const catalogo = useQuery({
-    queryKey: ["permissoes", "catalogo-rotinas"],
-    enabled: !!client,
-    queryFn: async () => {
-      const { data, error } = await client!
-        .from("permissoes")
-        .select("codigo,nome,grupo,modulo")
-        .not("modulo", "is", null)
-        .order("ordem");
-      if (error)
-        throw new Error("Aplique a fase211 no Supabase para configurar as ações das rotinas.");
-      return (data ?? []) as { codigo: string; nome: string; grupo: string; modulo: string }[];
-    },
-  });
-
+  const [papel, setPapel] = useState<AppRole>("representante"),
+    [menus, setMenus] = useState<string[]>([]),
+    [acoes, setAcoes] = useState<string[]>([]),
+    [busca, setBusca] = useState("");
+  const catalogo = useCatalogoPermissoes();
   const atual = useQuery({
-    queryKey: ["role_menus", "admin", papel],
-    enabled: !!client,
+    queryKey: ["role_menus", "admin", papel, user?.id],
+    enabled: !!client && admin,
     queryFn: async () => {
-      const [menus, permissoes] = await Promise.all([
+      const [m, p] = await Promise.all([
         client!.from("role_menus").select("path").eq("role", papel),
         client!.from("role_permissoes").select("permissao").eq("role", papel),
       ]);
-      if (menus.error || permissoes.error)
-        throw new Error("Não foi possível carregar os acessos deste perfil.");
+      if (m.error || p.error) throw new Error("Não foi possível carregar o padrão deste papel.");
       return {
-        menus: [...new Set((menus.data ?? []).map((r) => normalizarModulo(r.path)))],
-        acoes: (permissoes.data ?? []).map((r) => String(r.permissao)),
+        menus: [...new Set((m.data ?? []).map((r) => normalizarModulo(r.path)))],
+        acoes: (p.data ?? []).map((r) => String(r.permissao)),
       };
     },
   });
-
   useEffect(() => {
     if (atual.data) {
-      setSelecionados(atual.data.menus);
+      setMenus(atual.data.menus);
       setAcoes(atual.data.acoes);
     }
   }, [atual.data]);
-
   const salvar = useMutation({
     mutationFn: async () => {
-      if (!isAdmin || atual.isPending || atual.isError || catalogo.isPending || catalogo.isError)
-        throw new Error("Aguarde o carregamento válido dos acessos antes de salvar.");
+      if (!admin || !atual.data || atual.isError || !catalogo.data || catalogo.isError)
+        throw new Error("Aguarde o carregamento antes de salvar.");
       const { error } = await client!.rpc("admin_salvar_acesso", {
         _role: papel,
-        _menus: selecionados,
+        _menus: menus,
         _permissoes: acoes,
       });
       if (error) throw new Error(error.message);
     },
     onSuccess: () => {
-      toast.success("Acesso do perfil atualizado");
-      queryClient.invalidateQueries({ queryKey: ["role_menus"] });
-      queryClient.invalidateQueries({ queryKey: ["minhas_permissoes"] });
-      queryClient.invalidateQueries({ queryKey: ["role_permissoes"] });
-      queryClient.invalidateQueries({ queryKey: ["pendencias"] });
+      toast.success("Padrão do papel atualizado. Exceções individuais foram preservadas.");
+      for (const key of [
+        "role_menus",
+        "role_permissoes",
+        "minhas_permissoes",
+        "permissoes-usuario-386",
+        "pendencias",
+      ])
+        void qc.invalidateQueries({ queryKey: [key] });
     },
     onError: (e: Error) => toast.error(e.message),
   });
-
-  const grupos = [...new Set(MODULOS.map((m) => m.grupo))];
-
+  const alternar = (lista: string[], codigo: string, sim: boolean) =>
+    sim ? [...new Set([...lista, codigo])] : lista.filter((c) => c !== codigo);
+  const indisponivel =
+    !admin ||
+    salvar.isPending ||
+    atual.isPending ||
+    atual.isError ||
+    catalogo.isPending ||
+    catalogo.isError;
+  const itens = catalogo.data ?? [];
+  const grupos = [
+    ...MODULOS.map((m) => ({ path: m.path, label: m.label, grupo: m.grupo })),
+    { path: "", label: "Outras ações financeiras e herdadas", grupo: "Permissões" },
+  ];
   return (
-    <div className="space-y-4 rounded-lg border border-border bg-card p-4">
+    <section className="space-y-4 rounded-xl border bg-card p-4">
+      <div>
+        <h2 className="font-semibold">Padrão de acesso por papel</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Defina o padrão do grupo. Uma exceção individual pode permitir ou negar uma ação, acima
+          desse padrão. Administrador e gestor conservam o acesso total dos papéis.
+        </p>
+      </div>
       <div className="flex flex-wrap items-end gap-3">
-        <div>
-          <p className="text-sm font-semibold">Menus liberados por perfil</p>
-          <p className="text-xs text-muted-foreground">
-            Perfis <strong>{PAPEIS_TOTAIS.join(" e ")}</strong> têm acesso total.
-          </p>
-        </div>
         <Select
-          disabled={salvar.isPending}
           value={papel}
+          disabled={salvar.isPending}
           onValueChange={(v) => {
-            setSelecionados([]);
+            setMenus([]);
             setAcoes([]);
             setPapel(v as AppRole);
           }}
         >
-          <SelectTrigger aria-label="Perfil para configurar acesso" className="w-[12rem]">
+          <SelectTrigger className="w-64" aria-label="Papel para configurar">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -115,124 +120,118 @@ export function MenusPorPerfil() {
             ))}
           </SelectContent>
         </Select>
-        {isAdmin ? (
-          <div className="flex gap-2">
-            <Button
-              size="sm"
-              onClick={() => salvar.mutate()}
-              disabled={
-                salvar.isPending ||
-                atual.isPending ||
-                atual.isError ||
-                catalogo.isPending ||
-                catalogo.isError
-              }
-            >
-              {salvar.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
-              Salvar acesso
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={salvar.isPending || atual.isPending || atual.isError}
-              onClick={() => setSelecionados(MENUS_PADRAO[papel] ?? [])}
-            >
-              Menus padrão
-            </Button>
-          </div>
-        ) : (
-          <p className="text-xs text-muted-foreground">Somente admin pode alterar.</p>
-        )}
+        <Button disabled={indisponivel} onClick={() => salvar.mutate()}>
+          {salvar.isPending && <Loader2 className="size-4 animate-spin" />}Salvar padrão do papel
+        </Button>
+        <Button
+          variant="outline"
+          disabled={indisponivel}
+          onClick={() => setMenus(MENUS_PADRAO[papel] ?? [])}
+        >
+          Restaurar menus padrão
+        </Button>
       </div>
-
-      {atual.isLoading ? (
-        <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" /> Carregando...
-        </div>
-      ) : atual.isError ? (
-        <p className="text-sm text-destructive">{(atual.error as Error).message}</p>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {grupos.map((grupo) => (
-            <div key={grupo} className="space-y-1.5">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                {grupo}
-              </p>
-              {MODULOS.filter((m) => m.grupo === grupo).map((m) => {
-                const marcado = selecionados.includes(m.path);
-                return (
-                  <label key={m.path} className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      className="size-4 accent-primary"
-                      checked={marcado}
-                      disabled={!isAdmin || salvar.isPending}
-                      onChange={(e) =>
-                        setSelecionados((prev) =>
-                          e.target.checked
-                            ? [...new Set([...prev, m.path])]
-                            : prev.filter((p) => p !== m.path),
-                        )
-                      }
-                    />
-                    {m.label}
-                  </label>
-                );
-              })}
-            </div>
-          ))}
-        </div>
-      )}
-      <div className="border-t pt-4 space-y-3">
-        <p className="text-sm font-semibold">Ações das novas rotinas</p>
-        <p className="text-xs text-muted-foreground">
-          Marque o menu e a ação para liberar a rotina. Desmarcar impede a operação também no
-          servidor. Os papéis operacionais, centros e carteiras continuam sendo exigidos: esta
-          seleção não transforma um representante em financeiro ou gestor. Quando há mais de um
-          perfil no usuário, os acessos concedidos são somados. Administrador e gestor mantêm acesso
-          total; auditoria continua restrita à gestão.
+      <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+        <label className="space-y-1 text-sm">
+          <span>Localizar módulo ou regra</span>
+          <Input
+            placeholder="Ex.: limite, cliente, financeiro, estoque"
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+          />
+        </label>
+        <p className="self-end pb-2 text-xs text-muted-foreground">
+          {menus.length} menus · {acoes.length} ações marcadas
         </p>
-        {catalogo.isPending ? (
-          <p className="text-sm">Carregando ações…</p>
-        ) : catalogo.isError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {catalogo.error.message}
-          </p>
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {[...new Set(catalogo.data.map((p) => p.grupo))].map((grupo) => (
-              <div className="space-y-2" key={grupo}>
-                <p className="text-xs font-semibold">{grupo}</p>
-                {catalogo.data
-                  .filter((p) => p.grupo === grupo)
-                  .map((p) => (
-                    <label key={p.codigo} className="flex items-start gap-2 text-sm">
+      </div>
+      {atual.isPending || catalogo.isPending ? (
+        <p role="status" className="flex gap-2 text-sm">
+          <Loader2 className="size-4 animate-spin" />
+          Carregando permissões...
+        </p>
+      ) : atual.isError || catalogo.isError ? (
+        <p role="alert" className="text-sm text-destructive">
+          {atual.error?.message ?? catalogo.error?.message}
+        </p>
+      ) : (
+        <div className="space-y-2">
+          {grupos.map((m) => {
+            const todas = itens.filter((p) => p.modulo === m.path || (!m.path && !p.modulo));
+            const menuCombina = textoBuscaPermissao(`${m.label} ${m.grupo}`).includes(
+              textoBuscaPermissao(busca),
+            );
+            const visiveis = menuCombina
+              ? todas
+              : todas.filter((p) => correspondePermissao(p, busca));
+            if (busca && !menuCombina && !visiveis.length) return null;
+            return (
+              <details
+                key={m.path + String(!!busca)}
+                open={busca ? true : undefined}
+                className="rounded-lg border p-3"
+              >
+                <summary className="cursor-pointer text-sm font-semibold">
+                  {m.grupo} · {m.label}
+                  <span className="ml-2 text-xs font-normal text-muted-foreground">
+                    {todas.filter((p) => acoes.includes(p.codigo)).length}/{todas.length} ações
+                    {m.path
+                      ? ` · ${menus.includes(m.path) ? "menu liberado" : "menu bloqueado"}`
+                      : ""}
+                  </span>
+                </summary>
+                <div className="mt-3 space-y-3">
+                  {m.path && (
+                    <label className="flex items-start gap-2 rounded-lg bg-muted/40 p-2 text-sm font-medium">
                       <input
                         type="checkbox"
                         className="mt-1 size-4 accent-primary"
-                        checked={acoes.includes(p.codigo)}
-                        disabled={!isAdmin || salvar.isPending || atual.isPending || atual.isError}
-                        onChange={(e) =>
-                          setAcoes((s) =>
-                            e.target.checked
-                              ? [...new Set([...s, p.codigo])]
-                              : s.filter((x) => x !== p.codigo),
-                          )
-                        }
+                        disabled={indisponivel}
+                        checked={menus.includes(m.path)}
+                        onChange={(e) => setMenus((s) => alternar(s, m.path, e.target.checked))}
                       />
-                      <span>
-                        {p.nome}
-                        <small className="block text-muted-foreground">
-                          {selecionados.includes(p.modulo) ? "Menu liberado" : "Menu bloqueado"}
-                        </small>
-                      </span>
+                      Acessar a tela {m.label}
                     </label>
-                  ))}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
+                  )}
+                  <div className="grid gap-2 lg:grid-cols-2">
+                    {visiveis.map((p) => (
+                      <label
+                        key={p.codigo}
+                        className="flex min-w-0 items-start gap-2 rounded-lg border p-3 text-sm"
+                      >
+                        <input
+                          type="checkbox"
+                          className="mt-1 size-4 shrink-0 accent-primary"
+                          disabled={indisponivel}
+                          checked={acoes.includes(p.codigo)}
+                          onChange={(e) => setAcoes((s) => alternar(s, p.codigo, e.target.checked))}
+                        />
+                        <span className="min-w-0">
+                          <span className="font-medium">{p.nome}</span>
+                          <span className="mt-1 block text-xs text-muted-foreground">
+                            {p.descricao ||
+                              "Controla esta ação. As exigências de papel operacional, loja e situação do registro continuam sendo verificadas no servidor."}
+                          </span>
+                          {p.modulo && !menus.includes(p.modulo) && (
+                            <span className="block text-xs text-amber-800">
+                              Depende também da liberação do menu.
+                            </span>
+                          )}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                  {!todas.length && (
+                    <p className="text-xs text-muted-foreground">
+                      Este módulo usa as validações do papel e da operação. Não há ações individuais
+                      cadastradas para ele.
+                    </p>
+                  )}
+                </div>
+              </details>
+            );
+          })}
+        </div>
+      )}
+    </section>
   );
 }

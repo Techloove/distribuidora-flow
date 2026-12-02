@@ -216,9 +216,44 @@ export function DocumentoPage({
     },
   });
 
+  const clientesVendasCompartilhadas = useQuery({
+    queryKey: [
+      "clientes-pedidos-387",
+      user?.id,
+      (docs.data ?? []).map((d) => d["id"]).join(","),
+      selected,
+    ],
+    enabled:
+      !!client &&
+      config.table === "pedidos" &&
+      permissoes.pode("representantes_vendas_outros_ver") &&
+      !roles.includes("admin") &&
+      !roles.includes("gestor"),
+    queryFn: async () => {
+      const ids = [
+        ...new Set([
+          ...(docs.data ?? []).map((d) => String(d["id"])),
+          ...(selected ? [selected] : []),
+        ]),
+      ];
+      const rows: Row[] = [];
+      for (let i = 0; i < ids.length; i += 500) {
+        const { data, error } = await client!.rpc("clientes_dos_pedidos_387", {
+          _pedidos: ids.slice(i, i + 500),
+        });
+        if (error) throw new Error(error.message);
+        rows.push(...((data as Row[]) ?? []));
+      }
+      return rows;
+    },
+  });
   const parceirosPorId = useMemo(
-    () => indexarPrimeiro(partners.data ?? [], (p) => p["id"]),
-    [partners.data],
+    () =>
+      indexarPrimeiro(
+        [...(partners.data ?? []), ...(clientesVendasCompartilhadas.data ?? [])],
+        (p) => p["id"],
+      ),
+    [partners.data, clientesVendasCompartilhadas.data],
   );
   const cadastrosPendentes = useQuery({
     queryKey: ["pessoas", "cadastros-pendentes-pedido", user?.id, roles.slice().sort().join(",")],
@@ -378,7 +413,8 @@ export function DocumentoPage({
     config.table === "pedidos" &&
     !!meuRepresentante &&
     !roles.includes("admin") &&
-    !roles.includes("gestor");
+    !roles.includes("gestor") &&
+    !permissoes.pode("representantes_vendas_outros_ver");
 
   const docsSemFiltroStatus = useMemo(() => {
     let list = docs.data ?? [];
@@ -662,6 +698,8 @@ export function DocumentoPage({
 
   const createDoc = useMutation({
     mutationFn: async () => {
+      if (config.table === "pedidos" && !permissoes.pode("pedidos_criar"))
+        throw new Error("Criar pedidos e orçamentos não está liberado para este usuário.");
       const payload: Record<string, unknown> = {
         [config.partnerKey]: header["partner"] || null,
         [config.dateField]: header["data"] || hojeSaoPaulo(),
@@ -914,6 +952,8 @@ export function DocumentoPage({
 
   const addItem = useMutation({
     mutationFn: async () => {
+      if (config.table === "pedidos" && !permissoes.pode("pedidos_itens_editar"))
+        throw new Error("Edição de itens bloqueada para sua conta.");
       if (!selected) throw new Error("Selecione um documento");
       if (!item.produto_id) throw new Error("Selecione o produto");
       if (consultandoPreco) throw new Error("Aguarde a consulta do preço da loja");
@@ -971,6 +1011,8 @@ export function DocumentoPage({
 
   const updateItem = useMutation({
     mutationFn: async (patch: { id: string; values: Record<string, number> }) => {
+      if (config.table === "pedidos" && !permissoes.pode("pedidos_itens_editar"))
+        throw new Error("Edição de itens bloqueada para sua conta.");
       if (config.table === "pedidos") {
         const { error } = await client!.rpc("atualizar_item_pedido_parcial_381", {
           _item_id: patch.id,
@@ -1008,6 +1050,8 @@ export function DocumentoPage({
 
   const removeItem = useMutation({
     mutationFn: async (id: string) => {
+      if (config.table === "pedidos" && !permissoes.pode("pedidos_itens_editar"))
+        throw new Error("Edição de itens bloqueada para sua conta.");
       if (config.table === "pedidos") {
         const { error } = await client!.rpc("remover_item_pedido", { _item_id: id });
         if (error) throw new Error(error.message);
@@ -1034,6 +1078,8 @@ export function DocumentoPage({
 
   const efetivar = useMutation({
     mutationFn: async (): Promise<string | null> => {
+      if (config.table === "pedidos" && !permissoes.pode("pedidos_confirmar"))
+        throw new Error("Confirmação bloqueada para sua conta.");
       if (config.table === "compras" && precificacaoPendente)
         throw new Error("Salve os preços planejados antes de receber a compra");
 
@@ -1581,6 +1627,7 @@ export function DocumentoPage({
             disabled={
               !["rascunho", "digitacao", "aprovado", "comprado"].includes(String(doc["status"])) ||
               efetivar.isPending ||
+              (config.table === "pedidos" && !permissoes.pode("pedidos_confirmar")) ||
               (config.table === "compras" && precificacaoPendente) ||
               (config.table === "pedidos" &&
                 (edicaoPendente ||
@@ -3421,7 +3468,13 @@ export function DocumentoPage({
             <Button variant="outline" onClick={() => setOpenNew(false)}>
               Cancelar
             </Button>
-            <Button onClick={() => createDoc.mutate()} disabled={createDoc.isPending}>
+            <Button
+              onClick={() => createDoc.mutate()}
+              disabled={
+                createDoc.isPending ||
+                (config.table === "pedidos" && !permissoes.pode("pedidos_criar"))
+              }
+            >
               {createDoc.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
               Criar
             </Button>
