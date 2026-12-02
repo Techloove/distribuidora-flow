@@ -1,6 +1,6 @@
 # Manual do usuário — Caparaó System
 
-Versão 1.68.1 · 2026-11-27
+Versão 1.69.0 · 2026-12-02
 
 Este manual orienta o uso; não concede acesso aos módulos. Consulte a versão atual em Ajuda → Manual do usuário no sistema.
 
@@ -518,12 +518,14 @@ Cuidados:
 Administre os acessos e acompanhe as cópias de segurança.
 
 1. Em Usuários e papéis, o administrador atribui perfis, módulos, lojas e rotinas conforme a responsabilidade de cada pessoa.
-2. Use Auditoria para conferir operações e alterações registradas, respeitando o acesso concedido.
-3. Em Manutenção do sistema → Backup dos dados, o administrador pode solicitar uma cópia e acompanhar o histórico.
-4. Aguarde o resultado Cópia externa verificada. Aguardando executor indica apenas uma solicitação na fila. Novas tabelas entram automaticamente na próxima cópia completa. A recuperação alcança os dados da última cópia concluída; lançamentos posteriores exigem outra cópia ou recuperação contínua do provedor.
-5. Em uma cópia concluída com download disponível, use Restaurar para conferência e confirme. O executor consulta a fila a cada hora, importa o pacote completo em banco separado, compara registros e descarta o ambiente. Veja o resultado em Ver conferências. A rotina exige a fase378 aplicada. Não substitui a produção nem valida login, chaves do provedor e integrações externas; a entrada em uso depende do responsável técnico.
-6. Consulte o número da versão no menu e informe-o ao pedir suporte.
-7. Em Manutenção do sistema, consulte Diagnóstico de integridade para conferir estoque por loja, reservas, preços e vínculos financeiros. O diagnóstico respeita as lojas autorizadas.
+2. Em Auditoria, consulte os cartões de criação, alteração, exclusão e outras operações. Cada evento informa responsável e horário. Os contadores resumem somente a página exibida. Use Ver detalhes para comparar os valores anteriores e novos; cadastros novos mostram os valores cadastrados, e exclusões mostram os valores anteriores. Apenas os campos realmente diferentes entram na comparação. Localizar campo ajuda a encontrar valores, cliente, loja e outras informações.
+3. Os nomes de lojas, clientes, produtos e demais vínculos são consultados somente ao abrir o evento, usando as permissões existentes. Esses nomes refletem o cadastro atual; os valores históricos e códigos originais continuam preservados em Dados técnicos. Um vínculo excluído, indisponível ou sem acesso não tem seu nome inventado.
+4. Para pesquisar em todo o histórico, aplique db/fase382_auditoria_consulta.sql. A consulta é somente leitura e conserva as políticas de acesso. Busque pelo responsável ou pelo conteúdo gravado no evento (nomes, documentos e códigos); a busca não procura por todos os nomes atuais dos vínculos. Os filtros de módulo, tipo e data são executados no banco, com 50 eventos por página. Sem essa fase, a visualização e os filtros de módulo, tipo e data continuam disponíveis, mas a busca textual fica pendente. Imprimir página imprime os eventos da página atual.
+5. Em Manutenção do sistema → Backup dos dados, o administrador pode solicitar uma cópia e acompanhar o histórico.
+6. Aguarde o resultado Cópia externa verificada. Aguardando executor indica apenas uma solicitação na fila. Novas tabelas entram automaticamente na próxima cópia completa. A recuperação alcança os dados da última cópia concluída; lançamentos posteriores exigem outra cópia ou recuperação contínua do provedor.
+7. Em uma cópia concluída com download disponível, use Restaurar para conferência e confirme. O executor consulta a fila a cada hora, importa o pacote completo em banco separado, compara registros e descarta o ambiente. Veja o resultado em Ver conferências. A rotina exige a fase378 aplicada. Não substitui a produção nem valida login, chaves do provedor e integrações externas; a entrada em uso depende do responsável técnico.
+8. Consulte o número da versão no menu e informe-o ao pedir suporte.
+9. Em Manutenção do sistema, consulte Diagnóstico de integridade para conferir estoque por loja, reservas, preços e vínculos financeiros. O diagnóstico respeita as lojas autorizadas.
 
 Cuidados:
 
@@ -607,6 +609,14 @@ Cuidados:
 ## Histórico de versões
 
 Notas preservadas desde a primeira versão numerada. Consulte as instruções atuais para operar o sistema.
+
+### v1.69.0 · 2026-12-02 · Auditoria visual com comparação de alterações e busca paginada
+
+Motivo da atualização: Facilitar a leitura do histórico, identificar os responsáveis e entender os valores criados ou alterados sem depender de códigos internos.
+
+- Eventos organizados em cartões por criação, alteração, exclusão e operação, com responsável, horário e comparação dos valores antes e depois em detalhes adaptados para celular e tablet.
+- Campos traduzidos e referências de lojas, clientes, produtos e usuários identificadas sob demanda com as permissões existentes. Códigos originais ficam recolhidos em Dados técnicos, e nomes atuais não substituem os valores históricos.
+- Paginação de 50 eventos e filtros no banco. A fase382 habilita a busca em todo o histórico pelo responsável e pelo conteúdo gravado; sem ela, a visualização e os filtros de módulo, tipo e data continuam disponíveis.
 
 ### v1.68.1 · 2026-11-27 · Preserva a impressão original do Sicredi quando o modelo não permite alinhamento
 

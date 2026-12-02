@@ -1,5 +1,16 @@
 [
   {
+    "versao": "1.69.0",
+    "data": "2026-12-02",
+    "titulo": "Auditoria visual com comparação de alterações e busca paginada",
+    "motivo": "Facilitar a leitura do histórico, identificar os responsáveis e entender os valores criados ou alterados sem depender de códigos internos.",
+    "novidades": [
+      "Eventos organizados em cartões por criação, alteração, exclusão e operação, com responsável, horário e comparação dos valores antes e depois em detalhes adaptados para celular e tablet.",
+      "Campos traduzidos e referências de lojas, clientes, produtos e usuários identificadas sob demanda com as permissões existentes. Códigos originais ficam recolhidos em Dados técnicos, e nomes atuais não substituem os valores históricos.",
+      "Paginação de 50 eventos e filtros no banco. A fase382 habilita a busca em todo o histórico pelo responsável e pelo conteúdo gravado; sem ela, a visualização e os filtros de módulo, tipo e data continuam disponíveis."
+    ]
+  },
+  {
     "versao": "1.68.1",
     "data": "2026-11-27",
     "titulo": "Preserva a impressão original do Sicredi quando o modelo não permite alinhamento",
