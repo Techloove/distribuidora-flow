@@ -123,6 +123,8 @@ export function usePermissoesRotinas() {
       !q.isError &&
       acesso.pode(ACOES_ROTINAS[acao]) &&
       (total || !CAPACIDADES[acao] || roles.some((role) => CAPACIDADES[acao]!.includes(role))) &&
-      (total || (!carregando && (q.data ?? []).includes(acao))),
+      (roles.includes("admin") ||
+        (total && acao !== "comissoes_pagar") ||
+        (!carregando && (q.data ?? []).includes(acao))),
   };
 }

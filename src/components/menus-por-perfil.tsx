@@ -96,7 +96,8 @@ export function MenusPorPerfil() {
         <h2 className="font-semibold">Padrão de acesso por papel</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Defina o padrão do grupo. Uma exceção individual pode permitir ou negar uma ação, acima
-          desse padrão. Administrador e gestor conservam o acesso total dos papéis.
+          desse padrão. As restrições administrativas também se aplicam ao Gestor. Administradores
+          mantêm seu acesso total.
         </p>
       </div>
       <div className="flex flex-wrap items-end gap-3">

@@ -41,6 +41,7 @@ export const MODULOS_AUDITORIA: Record<string, string> = {
   profiles: "Usuários",
   user_roles: "Papéis dos usuários",
   parametros: "Configurações",
+  regras_administrativas_393: "Restrições administrativas",
   sicredi_config: "Configuração Sicredi",
   sicredi_cnab_config: "Configuração CNAB Sicredi",
   sicoob_config_316: "Configuração Sicoob",
@@ -51,6 +52,7 @@ export const MODULOS_AUDITORIA: Record<string, string> = {
   contas_financeiras: "Contas financeiras",
 };
 const CAMPOS: Record<string, string> = {
+  comissoes_somente_admin: "Comissões somente por administradores",
   id: "Código interno",
   centro_id: "Loja",
   cliente_id: "Cliente",
@@ -227,6 +229,7 @@ export function acaoAuditoria(acao: string) {
       exclusao: "Registro excluído",
     }[tipo];
   const conhecidas: Record<string, string> = {
+    alterar_restricao_comissoes: "Restrição administrativa de comissões alterada",
     acesso_sessao: "Acesso ao sistema",
     confirmar_pedido: "Pedido confirmado",
     receber_compra: "Compra recebida",

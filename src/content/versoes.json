@@ -1,5 +1,17 @@
 [
   {
+    "versao": "1.73.0",
+    "data": "2026-12-02",
+    "titulo": "Restrição configurável de comissões somente para administradores",
+    "motivo": "Restringir pagamento e estorno de comissões exclusivamente a administradores, com uma opção explícita para mudar essa política no futuro.",
+    "novidades": [
+      "Restrições administrativas em Usuários e papéis: Pagamento e estorno de comissões somente por administradores começa ativado após a fase393. Gestor, financeiro e outros usuários ficam bloqueados mesmo com concessão individual.",
+      "Somente administradores podem alterar a configuração. Desativá-la volta a aplicar os papéis e permissões existentes; a escolha é auditada e preservada na reaplicação.",
+      "Validação no servidor e nas proteções da fase391, incluindo títulos vinculados. A interface respeita a restrição inclusive para Gestor e informa a prioridade sobre exceções individuais.",
+      "SQL único com diagnóstico de instalação. Testes de PostgreSQL isolado e navegador local; nenhuma operação financeira executada em produção pelos testes."
+    ]
+  },
+  {
     "versao": "1.72.0",
     "data": "2026-12-02",
     "titulo": "Permissão efetiva de pagamento de comissões e prazo padrão por loja",

@@ -16,6 +16,7 @@ type Config = {
   menus: string[];
   padrao: string[];
   excecoes: Record<string, boolean>;
+  restricoes_globais?: string[];
 };
 export function PermissoesPorUsuario({ usuarios }: { usuarios: Usuario[] }) {
   const [usuario, setUsuario] = useState("");
@@ -104,8 +105,8 @@ function EditorPermissoes({ usuario }: { usuario: string }) {
   if (q.data.papeis.some((p) => ["admin", "gestor"].includes(p)))
     return (
       <p className="rounded-lg bg-muted p-3 text-sm">
-        Este usuário tem papel de acesso total. As exceções são destinadas aos papéis operacionais e
-        representantes.
+        Este usuário tem papel de gestão. As restrições administrativas também se aplicam ao Gestor.
+        As exceções individuais são destinadas aos papéis operacionais e representantes.
       </p>
     );
   const itens = (catalogo.data ?? []).filter((p) => correspondePermissao(p, busca));
@@ -137,7 +138,8 @@ function EditorPermissoes({ usuario }: { usuario: string }) {
         {itens.map((p) => {
           const herdado = q.data.padrao.includes(p.codigo),
             valor = Object.hasOwn(excecoes, p.codigo) ? String(excecoes[p.codigo]) : "herdar",
-            liberado = permissaoIndividual(q.data.padrao, excecoes, p.codigo);
+            restrito = (q.data.restricoes_globais ?? []).includes(p.codigo),
+            liberado = !restrito && permissaoIndividual(q.data.padrao, excecoes, p.codigo);
           return (
             <div key={p.codigo} className="min-w-0 rounded-lg border p-3">
               <label className="block space-y-2 text-sm">
@@ -170,6 +172,7 @@ function EditorPermissoes({ usuario }: { usuario: string }) {
                 className={`mt-2 text-xs ${liberado ? "text-emerald-800" : "text-muted-foreground"}`}
               >
                 Resultado: {liberado ? "permitido" : "bloqueado"}
+                {restrito ? " · Restrição administrativa Somente administradores está ativada" : ""}
                 {p.modulo && !q.data.menus.includes(p.modulo)
                   ? " · o menu também precisa ser liberado no papel"
                   : ""}

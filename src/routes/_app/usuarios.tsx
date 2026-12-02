@@ -1,3 +1,4 @@
+import { RestricoesAdministrativas } from "@/components/restricoes-administrativas";
 import { ConfiguracaoLoja } from "@/components/configuracao-loja";
 import { lerPaginas } from "@/lib/paginacao";
 import { PermissoesPorUsuario } from "@/components/permissoes-por-usuario";
@@ -246,17 +247,21 @@ function UsuariosPage() {
             ["excecoes", "Exceções por usuário"],
             ["lojas", "Acesso às lojas"],
             ["regras", "Regras gerais por loja"],
-          ].map(([codigo, label]) => (
-            <Button
-              key={codigo}
-              variant={secao === codigo ? "default" : "secondary"}
-              aria-pressed={secao === codigo}
-              onClick={() => setSecao(codigo!)}
-            >
-              {label}
-            </Button>
-          ))}
+            ["restricoes", "Restrições administrativas"],
+          ]
+            .filter(([codigo]) => codigo !== "restricoes" || isAdmin)
+            .map(([codigo, label]) => (
+              <Button
+                key={codigo}
+                variant={secao === codigo ? "default" : "secondary"}
+                aria-pressed={secao === codigo}
+                onClick={() => setSecao(codigo!)}
+              >
+                {label}
+              </Button>
+            ))}
         </nav>
+        {secao === "restricoes" && isAdmin && <RestricoesAdministrativas />}
         {secao === "cadastros" && <CadastrosRepresentantes />}
         {secao === "representantes" && <ConfiguracoesRepresentantes />}
         {secao === "papeis" && (

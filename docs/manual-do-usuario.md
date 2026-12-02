@@ -1,6 +1,6 @@
 # Manual do usuário — Caparaó System
 
-Versão 1.72.0 · 2026-12-02
+Versão 1.73.0 · 2026-12-02
 
 Este manual orienta o uso; não concede acesso aos módulos. Consulte a versão atual em Ajuda → Manual do usuário no sistema.
 
@@ -506,8 +506,9 @@ Consulte a apuração e configure regras e faixas conforme o acesso concedido.
 4. A apuração considera pedidos aprovados e etapas seguintes. A competência usa a aprovação do ciclo, não a entrega nem a data comercial. O cadastro Recebe comissão pode desabilitar a comissão do representante.
 5. Em Regras de comissão, informe nome, representante e cliente quando específicos, UF, percentual, prioridade e vigência. Confira a marcação Ativa. Campos de representante e cliente vazios ampliam a abrangência da regra.
 6. Em Comissão escalonada, configure representante, período de apuração, base de cálculo, limites De/Até e percentual. Até vazio representa ausência de limite superior; Progressiva identifica faixas por trechos de volume.
-7. Após a fase391, Pagar e estornar comissões controla geração/cancelamento de lotes, agendamento proporcional e alterações financeiras nos títulos vinculados. O papel financeiro e o acesso às lojas continuam necessários; o proporcional mantém sua própria permissão adicional. O financeiro conserva a concessão inicial uma única vez. O administrador pode retirar a opção do grupo e conceder uma exceção individual. Reaplicar a fase não restaura uma concessão retirada.
-8. Antes de gerar pagamento, confira os pedidos selecionados e os dados pedidos pelo diálogo Pagar comissões. A geração de conta a pagar não comprova a transferência ao representante; a baixa ocorre no financeiro.
+7. Após a fase393, a configuração Pagamento e estorno de comissões somente por administradores começa ativada. Em Usuários e papéis → Restrições administrativas, somente um administrador pode alterá-la. Ativada, bloqueia Gestor, Financeiro e demais usuários mesmo com liberação no grupo ou exceção individual. A regra inclui lotes, agendamentos e alterações financeiras nos títulos vinculados. Desativada, voltam a valer os papéis e as permissões configurados. A alteração é auditada; reaplicar o SQL preserva a escolha já salva.
+8. Após a fase391, Pagar e estornar comissões controla geração/cancelamento de lotes, agendamento proporcional e alterações financeiras nos títulos vinculados. O papel financeiro e o acesso às lojas continuam necessários; o proporcional mantém sua própria permissão adicional. O financeiro conserva a concessão inicial uma única vez. O administrador pode retirar a opção do grupo e conceder uma exceção individual. Reaplicar a fase não restaura uma concessão retirada.
+9. Antes de gerar pagamento, confira os pedidos selecionados e os dados pedidos pelo diálogo Pagar comissões. A geração de conta a pagar não comprova a transferência ao representante; a baixa ocorre no financeiro.
 
 Cuidados:
 
@@ -521,7 +522,7 @@ Administre os acessos e acompanhe as cópias de segurança.
 
 1. Em Usuários e papéis, o administrador atribui perfis, módulos, lojas e rotinas conforme a responsabilidade de cada pessoa.
 2. Em Papéis e regras do grupo, escolha Representante ou outro papel, localize a regra e salve o padrão. Acesso ao menu e ações são controles separados. Todas as permissões cadastradas no catálogo são listadas, inclusive ações financeiras sem módulo associado.
-3. Em Exceções por usuário, escolha a pessoa. Herdar acompanha o padrão dos papéis; Permitir libera somente essa pessoa mesmo que o grupo bloqueie; Negar bloqueia mesmo que o grupo permita. Ao voltar para Herdar, a exceção é removida. Administrador e gestor conservam o acesso total definido pelos papéis. As alterações são auditadas e exigem as fases386 a389.
+3. Em Exceções por usuário, escolha a pessoa. Herdar acompanha o padrão dos papéis; Permitir libera somente essa pessoa mesmo que o grupo bloqueie; Negar bloqueia mesmo que o grupo permita. Ao voltar para Herdar, a exceção é removida. Administradores mantêm o acesso total. Gestores também seguem as restrições administrativas. As alterações são auditadas e exigem as fases386 a389.
 4. Consultar vendas de outros representantes, consultar clientes de outras carteiras e operar outros clientes são opções independentes. Consultar vendas não autoriza editar pedidos alheios nem operar a carteira. Operar outros clientes exige também consultar esses clientes e a permissão da ação. Lojas autorizadas e etapas do documento continuam sendo verificadas.
 5. Liberações comerciais permitem configurar separadamente venda acima do limite, títulos atrasados, ausência de limite, desconto acima do máximo, margem insuficiente, falta de estoque e aprovação automática de orçamento sem bloqueios. Os avisos permanecem no pedido. As quatro primeiras opções não liberam um cliente bloqueado ou cadastro pendente. A instalação preserva o comportamento anterior para cadastros antigos sem limite; desmarque Vender sem limite cadastrado para exigir aprovação nesses casos.
 6. No Cadastro unificado, representantes com liberação específica usam Revisar cliente para alterar dados, rota, limite, representante ou liberar cadastro pendente. Cada ação exige sua própria permissão e os dados obrigatórios continuam sendo validados. Transferir a carteira pode retirar o acesso do representante anterior. Não é necessário conceder acesso administrativo completo.
@@ -621,6 +622,15 @@ Cuidados:
 ## Histórico de versões
 
 Notas preservadas desde a primeira versão numerada. Consulte as instruções atuais para operar o sistema.
+
+### v1.73.0 · 2026-12-02 · Restrição configurável de comissões somente para administradores
+
+Motivo da atualização: Restringir pagamento e estorno de comissões exclusivamente a administradores, com uma opção explícita para mudar essa política no futuro.
+
+- Restrições administrativas em Usuários e papéis: Pagamento e estorno de comissões somente por administradores começa ativado após a fase393. Gestor, financeiro e outros usuários ficam bloqueados mesmo com concessão individual.
+- Somente administradores podem alterar a configuração. Desativá-la volta a aplicar os papéis e permissões existentes; a escolha é auditada e preservada na reaplicação.
+- Validação no servidor e nas proteções da fase391, incluindo títulos vinculados. A interface respeita a restrição inclusive para Gestor e informa a prioridade sobre exceções individuais.
+- SQL único com diagnóstico de instalação. Testes de PostgreSQL isolado e navegador local; nenhuma operação financeira executada em produção pelos testes.
 
 ### v1.72.0 · 2026-12-02 · Permissão efetiva de pagamento de comissões e prazo padrão por loja
 
