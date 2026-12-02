@@ -1,5 +1,17 @@
 [
   {
+    "versao": "1.71.1",
+    "data": "2026-12-02",
+    "titulo": "Conferência das configurações e correção do alcance dos relatórios",
+    "motivo": "Alinhar o alcance de consultas ao conceder ou retirar permissões e expor um parâmetro de estoque que estava oculto.",
+    "novidades": [
+      "A fase390 faz o Relatório de Vendas e os filtros seguirem a opção de consultar vendas de outros representantes, preservando loja, modalidades e permissões de operação.",
+      "Listas, detalhes de pedidos, cadastros, relatórios e revisão delegada refazem suas consultas quando as permissões efetivas mudam. Mantém o temporizador compartilhado existente.",
+      "Notificar estoque abaixo do mínimo passa a aparecer nas regras da loja. Relatório técnico documenta os controles conferidos e as regras que ainda dependem de papel ou não possuem configuração individual.",
+      "SQL de correção e diagnóstico somente leitura para conferir o catálogo e a instalação no banco publicado. Os testes locais não certificam provedores externos ou a instalação remota."
+    ]
+  },
+  {
     "versao": "1.71.0",
     "data": "2026-12-02",
     "titulo": "Regras por papel com exceções individuais e liberações comerciais configuráveis",

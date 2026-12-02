@@ -256,6 +256,62 @@ const root = path.resolve(__dirname, ".."),
     assert((await rel()).totais.pedidos > 1156);
     await d.exec("reset role;set role anon");
     await denied(() => rel(), /permission denied/);
+    await d.exec("reset role; create role service_role");
+    await d.exec(fs.readFileSync(path.join(root, "db/fase386_permissoes_por_usuario.sql"), "utf8"));
+    // A variante analítica preserva o mesmo contrato e também recebe a correção.
+    const definicao = (
+      await query(
+        "select pg_get_functiondef('public.relatorio_vendas_230(date,date,uuid,uuid,uuid,text,text,text,text,text,boolean,integer,integer)'::regprocedure) d",
+      )
+    )[0].d;
+    await d.exec(
+      definicao.replace(
+        "FUNCTION public.relatorio_vendas_230(",
+        "FUNCTION public.relatorio_vendas_230_mod_300(",
+      ),
+    );
+    await d.exec(
+      fs.readFileSync(path.join(root, "db/fase390_conferencia_alcance_relatorios.sql"), "utf8"),
+    );
+    await d.exec(
+      fs.readFileSync(path.join(root, "db/fase390_conferencia_alcance_relatorios.sql"), "utf8"),
+    );
+    await d.exec(`delete from user_roles where user_id='${id(1)}' and role='admin';
+      insert into role_menus values('representante','/pedidos') on conflict do nothing;`);
+    await actor(1);
+    const restrito = (await rel()).totais.vendido;
+    await denied(() => rel({ rep: id(21) }), /Carteira/);
+    await d.exec("reset role");
+    await d.exec(
+      `insert into usuario_permissoes_386(usuario_id,permissao,permitido) values('${id(1)}','representantes_vendas_outros_ver',true)`,
+    );
+    await actor(1);
+    assert((await rel()).totais.vendido > restrito, "Liberação amplia o relatório dentro da loja");
+    assert(
+      (await rel({ rep: id(21) })).totais.vendido > 0,
+      "Pode filtrar outro representante autorizado",
+    );
+    assert.equal(
+      (await query("select relatorio_vendas_230_mod_300('2026-10-01','2026-10-31') d"))[0].d.totais
+        .vendido,
+      (await rel()).totais.vendido,
+    );
+    let opcoes = (await query("select relatorio_vendas_filtros_230() d"))[0].d;
+    assert(
+      opcoes.representantes.some((x) => x.id === id(21)),
+      "Filtro acompanha alcance",
+    );
+    await denied(() => rel({ centro: id(11) }), /Centro/);
+    await d.exec("reset role");
+    await d.exec(`update usuario_permissoes_386 set permitido=false where usuario_id='${id(1)}';
+      insert into role_permissoes values('representante','representantes_vendas_outros_ver') on conflict do nothing`);
+    await actor(1);
+    assert.equal(
+      (await rel()).totais.vendido,
+      restrito,
+      "Negação individual retira ampliação do grupo",
+    );
+    await denied(() => rel({ rep: id(21) }), /Carteira/);
     console.log(
       "OK relatórios230: fórmulas com/sem comissão, devoluções, custo histórico, sem duplicidade, filtros, 1101 pedidos sem truncar, paginação, carteira A/B/master/perfis combinados, centros, acesso/revogação/reaplicação/anon.",
     );

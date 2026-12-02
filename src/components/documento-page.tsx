@@ -171,13 +171,14 @@ export function DocumentoPage({
   const docs = useQuery({
     queryKey: [
       ...[config.table, user?.id, roles.slice().sort().join(",")],
+      permissoes.assinatura,
       getModalidade(),
       centro,
       filtros["de"] ?? "",
       filtros["ate"] ?? "",
     ],
     refetchInterval: config.table === "pedidos" ? 30_000 : false,
-    enabled: !!client,
+    enabled: !!client && !permissoes.carregando,
     queryFn: async ({ signal }) => {
       return lerPaginas<Row>((inicio, fim) => {
         let q = client!
@@ -196,9 +197,10 @@ export function DocumentoPage({
   const partners = useQuery({
     queryKey: [
       ...[config.partnerTable, "options", config.table, user?.id, roles.slice().sort().join(",")],
+      permissoes.assinatura,
       getModalidade(),
     ],
-    enabled: !!client,
+    enabled: !!client && !permissoes.carregando,
     queryFn: async () => {
       const columns =
         config.partnerTable === "clientes"
@@ -362,7 +364,13 @@ export function DocumentoPage({
   });
 
   const itens = useQuery({
-    queryKey: [config.itemsTable, user?.id, roles.slice().sort().join(","), selected],
+    queryKey: [
+      config.itemsTable,
+      user?.id,
+      roles.slice().sort().join(","),
+      selected,
+      permissoes.assinatura,
+    ],
     enabled: !!client && !!selected,
     queryFn: async ({ signal }) =>
       lerPaginas<Row>((inicio, fim) =>
@@ -495,7 +503,14 @@ export function DocumentoPage({
 
   const selectedFromList = docs.data?.find((d) => d["id"] === selected);
   const selectedDoc = useQuery({
-    queryKey: [config.table, "selecionado", user?.id, roles.slice().sort().join(","), selected],
+    queryKey: [
+      config.table,
+      "selecionado",
+      user?.id,
+      roles.slice().sort().join(","),
+      selected,
+      permissoes.assinatura,
+    ],
     refetchInterval: config.table === "pedidos" ? 30_000 : false,
     enabled: !!client && !!selected && !selectedFromList && !docs.isPending,
     queryFn: async () => {

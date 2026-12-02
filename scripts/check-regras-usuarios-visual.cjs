@@ -9,56 +9,20 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const cliente = { id: id(20), codigo: "150", razao_social: "Cliente Exemplo", pessoa_id: id(21) };
 const pessoa = { id: id(21), codigo: "197", razao_social: "Cliente Exemplo" };
-const events = Array.from({ length: 251 }, (_, i) => ({
-  id: id(1000 + i),
-  tabela: "pedidos",
-  registro_id: id(60),
-  acao: i === 0 ? "update_campos" : "insert_campos",
-  user_id: uid,
-  responsavel: "Administrador de teste",
-  created_at: new Date(Date.UTC(2026, 11, 2, 12, 0, 0) - i * 1000).toISOString(),
-  detalhe:
-    i === 0
-      ? {
-          antes: {
-            cliente_id: id(20),
-            centro_id: center,
-            produto_id: id(50),
-            preco: 10,
-            status: "digitacao",
-            id: id(60),
-          },
-          depois: {
-            cliente_id: id(22),
-            centro_id: id(11),
-            produto_id: id(50),
-            preco: 12,
-            status: "confirmado",
-            id: id(60),
-          },
-        }
-      : {
-          antes: {},
-          depois: {
-            numero: 188 + i,
-            cliente_id: id(20),
-            centro_id: center,
-            valor: 25,
-            observacoes: i === 250 ? "LOCALIZAR ANTIGO" : "Documento de teste",
-            created_by: null,
-          },
-        },
-}));
-const out = "/tmp/caparao-auditoria";
-fs.mkdirSync(out, { recursive: true });
 (async () => {
   const browser = await chromium.launch({
     executablePath: "/usr/bin/chromium",
     args: ["--no-sandbox"],
   });
-  async function create(width = 1366, role = "admin", legado = false) {
+  async function create(width = 1366, role = "admin") {
     const context = await browser.newContext({ viewport: { width, height: 900 } });
     const calls = [];
+    let amplo = true;
+    await context.addInitScript(() => {
+      const original = window.setInterval;
+      window.setInterval = (callback, delay, ...args) =>
+        original(callback, delay === 30000 ? 1000 : delay, ...args);
+    });
     await context.addInitScript(
       ({ uid }) =>
         localStorage.setItem(
@@ -89,8 +53,6 @@ fs.mkdirSync(out, { recursive: true });
       if (u.hostname !== "mobile-fixture.supabase.co") return route.abort();
       const table = u.pathname.split("/").pop();
       calls.push({ table, method: req.method(), query: u.searchParams.toString() });
-      if (legado && table === "auditoria_consulta_382")
-        return route.fulfill({ status: 404, json: { code: "PGRST205", message: "view missing" } });
       let body = rows[table] ?? [];
       if (table === "clientes")
         body = [cliente, { id: id(22), codigo: "200", razao_social: "Novo Cliente" }];
@@ -116,27 +78,10 @@ fs.mkdirSync(out, { recursive: true });
       // Mesmo com o módulo atribuído, representante não recebe permissão de gestão.
       if (table === "role_menus" && role === "representante")
         body = [
-          { role, path: "/auditoria" },
+          { role, path: "/pedidos" },
+          { role, path: "/pessoas" },
           { role, path: "/dashboard" },
         ];
-      if (table === "auditoria" || table === "auditoria_consulta_382") {
-        body = events.filter((r) => {
-          if (u.searchParams.has("tabela") && u.searchParams.get("tabela") !== `eq.${r.tabela}`)
-            return false;
-          const tipo = r.acao === "update_campos" ? "alteracao" : "criacao";
-          if (u.searchParams.has("tipo") && u.searchParams.get("tipo") !== `eq.${tipo}`)
-            return false;
-          const busca = u.searchParams.get("busca");
-          if (
-            busca &&
-            !JSON.stringify(r)
-              .toLowerCase()
-              .includes(busca.slice(7, -1).replace(/\\([%_\\])/g, "$1"))
-          )
-            return false;
-          return true;
-        });
-      }
       if (u.pathname.includes("/rpc/"))
         body =
           table === "meus_centros"
@@ -146,14 +91,40 @@ fs.mkdirSync(out, { recursive: true });
               : table.startsWith("pode_")
                 ? true
                 : [];
+      if (role === "representante" && table === "minhas_permissoes")
+        body = [
+          "pedidos_criar",
+          "pedidos_itens_editar",
+          "pedidos_confirmar",
+          "pedidos_orcamentos",
+          ...(amplo ? ["representantes_vendas_outros_ver"] : []),
+        ];
+      if (role === "representante" && table === "pedidos") {
+        const atual = {
+          ...rows.pedidos[0],
+          data_pedido: new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }),
+        };
+        body = amplo
+          ? [
+              atual,
+              {
+                ...atual,
+                id: id(61),
+                numero: 12345679,
+                cliente_id: id(22),
+                representante_id: id(41),
+              },
+            ]
+          : [atual];
+      }
+      if (table === "clientes_dos_pedidos_387")
+        body = [cliente, { id: id(22), codigo: "200", razao_social: "Novo Cliente" }];
       if (table === "admin_permissoes_usuario_386")
         body = { papeis: ["representante"], menus: ["/pedidos"], padrao: [], excecoes: {} };
       if (table === "admin_salvar_permissoes_usuario_386") {
         calls.push({ save: JSON.parse(req.postData()) });
         body = null;
       }
-      if (table === "auditoria_registro_384")
-        body = { rows: events.slice(0, 1), proxima: false, encontrado: true };
       if (u.pathname === "/auth/v1/user") body = { id: uid, email: "teste@example.invalid" };
       if (Array.isArray(body) && !u.pathname.includes("/rpc/")) {
         const ids = u.searchParams.get("id");
@@ -175,7 +146,15 @@ fs.mkdirSync(out, { recursive: true });
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    return { context, page, calls, errors };
+    return {
+      context,
+      page,
+      calls,
+      errors,
+      setAmplo: (v) => {
+        amplo = v;
+      },
+    };
   }
   try {
     for (const width of [1366, 768, 390]) {
@@ -205,8 +184,32 @@ fs.mkdirSync(out, { recursive: true });
       await page.screenshot({ path: `/tmp/regras-usuarios-${width}.png`, fullPage: true });
       await context.close();
     }
+    const teste = await create(1366, "representante");
+    await teste.page.goto(base + "/pedidos", { waitUntil: "networkidle" });
+    try {
+      await teste.page.getByText("#12345679", { exact: true }).waitFor();
+    } catch (e) {
+      fs.writeFileSync(
+        "/tmp/conferencia-visual-debug.json",
+        JSON.stringify({
+          calls: teste.calls,
+          errors: teste.errors,
+          text: await teste.page.locator("body").innerText(),
+        }),
+      );
+      throw e;
+    }
+    const antes = teste.calls.filter((c) => c.table === "pedidos").length;
+    teste.setAmplo(false);
+    await teste.page.getByText("#12345679", { exact: true }).waitFor({ state: "hidden" });
+    assert(
+      teste.calls.filter((c) => c.table === "pedidos").length > antes,
+      "Mudança de permissão refaz leitura no servidor, sem sair da tela",
+    );
+    assert.deepEqual(teste.errors, []);
+    await teste.context.close();
     console.log(
-      "OK: papéis e exceções individuais, salvar override com snapshot e layout 1366/768/390 sem estouro ou erros.",
+      "OK: papéis, exceções individuais, gravação com snapshot, layouts 1366/768/390 e revogação de carteira com nova consulta sem sair da tela.",
     );
   } finally {
     await browser.close();

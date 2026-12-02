@@ -1,6 +1,6 @@
 # Manual do usuário — Caparaó System
 
-Versão 1.71.0 · 2026-12-02
+Versão 1.71.1 · 2026-12-02
 
 Este manual orienta o uso; não concede acesso aos módulos. Consulte a versão atual em Ajuda → Manual do usuário no sistema.
 
@@ -525,16 +525,17 @@ Administre os acessos e acompanhe as cópias de segurança.
 5. Liberações comerciais permitem configurar separadamente venda acima do limite, títulos atrasados, ausência de limite, desconto acima do máximo, margem insuficiente, falta de estoque e aprovação automática de orçamento sem bloqueios. Os avisos permanecem no pedido. As quatro primeiras opções não liberam um cliente bloqueado ou cadastro pendente. A instalação preserva o comportamento anterior para cadastros antigos sem limite; desmarque Vender sem limite cadastrado para exigir aprovação nesses casos.
 6. No Cadastro unificado, representantes com liberação específica usam Revisar cliente para alterar dados, rota, limite, representante ou liberar cadastro pendente. Cada ação exige sua própria permissão e os dados obrigatórios continuam sendo validados. Transferir a carteira pode retirar o acesso do representante anterior. Não é necessário conceder acesso administrativo completo.
 7. Em Regras gerais por loja, escolha uma loja e configure os parâmetros já existentes de crédito, atraso, descontos, margens, comissão, estoque mínimo e exigências fiscais. Esses parâmetros definem o padrão comercial da loja; as dispensas do grupo ou usuário tratam somente os critérios explicitamente liberados. Requisitos de integridade, acesso à loja, etapas financeiras e fiscais não são dispensados por essas opções.
-8. Em Auditoria, consulte os cartões de criação, alteração, exclusão e outras operações. Cada evento informa responsável e horário. Os contadores resumem somente a página exibida. Use Ver detalhes para comparar os valores anteriores e novos; cadastros novos mostram os valores cadastrados, e exclusões mostram os valores anteriores. Apenas os campos realmente diferentes entram na comparação. Localizar campo ajuda a encontrar valores, cliente, loja e outras informações.
-9. Em Histórico de um registro, escolha Pedido, Cliente, Contas a receber ou Contas a pagar. Informe o número exato do pedido, o código do cliente no cadastro unificado ou o documento financeiro e clique Consultar registro. Para uma parcela específica, informe documento/parcela, como SN10/1; sem a parcela, são consultados todos os títulos daquele documento. Limpar registro retorna à auditoria geral. A consulta exige a fase384 e mantém os filtros de módulo, tipo, texto e período aplicados abaixo.
-10. A trilha reúne os eventos disponíveis do registro e dos vínculos identificados, incluindo itens, títulos, boletos e recebimentos. Registros excluídos continuam pesquisáveis quando o identificador comercial e os vínculos estiverem preservados na auditoria. A busca não recria operações que nunca foram auditadas nem eventos removidos pela retenção do histórico. As permissões existentes continuam sendo aplicadas no servidor.
-11. Os nomes de lojas, clientes, produtos e demais vínculos são consultados somente ao abrir o evento, usando as permissões existentes. Esses nomes refletem o cadastro atual; os valores históricos e códigos originais continuam preservados em Dados técnicos. Um vínculo excluído, indisponível ou sem acesso não tem seu nome inventado.
-12. Para pesquisar em todo o histórico, aplique db/fase382_auditoria_consulta.sql. A consulta é somente leitura e conserva as políticas de acesso. Busque pelo responsável ou pelo conteúdo gravado no evento (nomes, documentos e códigos); a busca não procura por todos os nomes atuais dos vínculos. Os filtros de módulo, tipo e data são executados no banco, com 50 eventos por página. Sem essa fase, a visualização e os filtros de módulo, tipo e data continuam disponíveis, mas a busca textual fica pendente. Imprimir página imprime os eventos da página atual.
-13. Em Manutenção do sistema → Backup dos dados, o administrador pode solicitar uma cópia e acompanhar o histórico.
-14. Aguarde o resultado Cópia externa verificada. Aguardando executor indica apenas uma solicitação na fila. Novas tabelas entram automaticamente na próxima cópia completa. A recuperação alcança os dados da última cópia concluída; lançamentos posteriores exigem outra cópia ou recuperação contínua do provedor.
-15. Em uma cópia concluída com download disponível, use Restaurar para conferência e confirme. O executor consulta a fila a cada hora, importa o pacote completo em banco separado, compara registros e descarta o ambiente. Veja o resultado em Ver conferências. A rotina exige a fase378 aplicada. Não substitui a produção nem valida login, chaves do provedor e integrações externas; a entrada em uso depende do responsável técnico.
-16. Consulte o número da versão no menu e informe-o ao pedir suporte.
-17. Em Manutenção do sistema, consulte Diagnóstico de integridade para conferir estoque por loja, reservas, preços e vínculos financeiros. O diagnóstico respeita as lojas autorizadas.
+8. O parâmetro Notificar estoque abaixo do mínimo permite ativar ou desativar o alerta dessa loja. Após a fase390, consultar vendas de outros representantes também amplia o Relatório de Vendas e seus filtros nas lojas autorizadas; a permissão de acessar o relatório continua necessária. Alterações nas permissões efetivas fazem as consultas serem recarregadas pela atualização compartilhada, sem precisar sair da tela.
+9. Em Auditoria, consulte os cartões de criação, alteração, exclusão e outras operações. Cada evento informa responsável e horário. Os contadores resumem somente a página exibida. Use Ver detalhes para comparar os valores anteriores e novos; cadastros novos mostram os valores cadastrados, e exclusões mostram os valores anteriores. Apenas os campos realmente diferentes entram na comparação. Localizar campo ajuda a encontrar valores, cliente, loja e outras informações.
+10. Em Histórico de um registro, escolha Pedido, Cliente, Contas a receber ou Contas a pagar. Informe o número exato do pedido, o código do cliente no cadastro unificado ou o documento financeiro e clique Consultar registro. Para uma parcela específica, informe documento/parcela, como SN10/1; sem a parcela, são consultados todos os títulos daquele documento. Limpar registro retorna à auditoria geral. A consulta exige a fase384 e mantém os filtros de módulo, tipo, texto e período aplicados abaixo.
+11. A trilha reúne os eventos disponíveis do registro e dos vínculos identificados, incluindo itens, títulos, boletos e recebimentos. Registros excluídos continuam pesquisáveis quando o identificador comercial e os vínculos estiverem preservados na auditoria. A busca não recria operações que nunca foram auditadas nem eventos removidos pela retenção do histórico. As permissões existentes continuam sendo aplicadas no servidor.
+12. Os nomes de lojas, clientes, produtos e demais vínculos são consultados somente ao abrir o evento, usando as permissões existentes. Esses nomes refletem o cadastro atual; os valores históricos e códigos originais continuam preservados em Dados técnicos. Um vínculo excluído, indisponível ou sem acesso não tem seu nome inventado.
+13. Para pesquisar em todo o histórico, aplique db/fase382_auditoria_consulta.sql. A consulta é somente leitura e conserva as políticas de acesso. Busque pelo responsável ou pelo conteúdo gravado no evento (nomes, documentos e códigos); a busca não procura por todos os nomes atuais dos vínculos. Os filtros de módulo, tipo e data são executados no banco, com 50 eventos por página. Sem essa fase, a visualização e os filtros de módulo, tipo e data continuam disponíveis, mas a busca textual fica pendente. Imprimir página imprime os eventos da página atual.
+14. Em Manutenção do sistema → Backup dos dados, o administrador pode solicitar uma cópia e acompanhar o histórico.
+15. Aguarde o resultado Cópia externa verificada. Aguardando executor indica apenas uma solicitação na fila. Novas tabelas entram automaticamente na próxima cópia completa. A recuperação alcança os dados da última cópia concluída; lançamentos posteriores exigem outra cópia ou recuperação contínua do provedor.
+16. Em uma cópia concluída com download disponível, use Restaurar para conferência e confirme. O executor consulta a fila a cada hora, importa o pacote completo em banco separado, compara registros e descarta o ambiente. Veja o resultado em Ver conferências. A rotina exige a fase378 aplicada. Não substitui a produção nem valida login, chaves do provedor e integrações externas; a entrada em uso depende do responsável técnico.
+17. Consulte o número da versão no menu e informe-o ao pedir suporte.
+18. Em Manutenção do sistema, consulte Diagnóstico de integridade para conferir estoque por loja, reservas, preços e vínculos financeiros. O diagnóstico respeita as lojas autorizadas.
 
 Cuidados:
 
@@ -618,6 +619,15 @@ Cuidados:
 ## Histórico de versões
 
 Notas preservadas desde a primeira versão numerada. Consulte as instruções atuais para operar o sistema.
+
+### v1.71.1 · 2026-12-02 · Conferência das configurações e correção do alcance dos relatórios
+
+Motivo da atualização: Alinhar o alcance de consultas ao conceder ou retirar permissões e expor um parâmetro de estoque que estava oculto.
+
+- A fase390 faz o Relatório de Vendas e os filtros seguirem a opção de consultar vendas de outros representantes, preservando loja, modalidades e permissões de operação.
+- Listas, detalhes de pedidos, cadastros, relatórios e revisão delegada refazem suas consultas quando as permissões efetivas mudam. Mantém o temporizador compartilhado existente.
+- Notificar estoque abaixo do mínimo passa a aparecer nas regras da loja. Relatório técnico documenta os controles conferidos e as regras que ainda dependem de papel ou não possuem configuração individual.
+- SQL de correção e diagnóstico somente leitura para conferir o catálogo e a instalação no banco publicado. Os testes locais não certificam provedores externos ou a instalação remota.
 
 ### v1.71.0 · 2026-12-02 · Regras por papel com exceções individuais e liberações comerciais configuráveis
 

@@ -27,7 +27,7 @@ export function RevisarClienteDelegado() {
       "clientes_representante_definir",
     ].some((c) => perm.pode(c as Parameters<typeof perm.pode>[0]));
   const clientes = useQuery({
-    queryKey: ["clientes-revisaveis-388", user?.id],
+    queryKey: ["clientes-revisaveis-388", user?.id, perm.assinatura],
     enabled: !!client && permitido && aberto,
     queryFn: async () => {
       const { data, error } = await client!.rpc("clientes_revisaveis_388");
@@ -41,7 +41,7 @@ export function RevisarClienteDelegado() {
     },
   });
   const dados = useQuery({
-    queryKey: ["cliente-revisao-388", user?.id, pessoa],
+    queryKey: ["cliente-revisao-388", user?.id, pessoa, perm.assinatura],
     enabled: !!client && permitido && aberto && !!pessoa,
     queryFn: async () => {
       const { data, error } = await client!.rpc("cliente_para_revisao_388", { _pessoa: pessoa });

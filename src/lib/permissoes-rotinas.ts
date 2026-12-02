@@ -113,6 +113,7 @@ export function usePermissoesRotinas() {
   return {
     carregando,
     erro: q.error,
+    assinatura: [...(q.data ?? [])].sort().join(","),
     pode: (acao: AcaoRotina) =>
       !error &&
       !loading &&

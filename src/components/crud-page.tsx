@@ -1,3 +1,4 @@
+import { usePermissoesRotinas } from "@/lib/permissoes-rotinas";
 import { tabelaLeituraCadastro } from "@/lib/produtos-acesso";
 import { dataBr as dataPadrao } from "@/lib/formatacao";
 import {
@@ -333,14 +334,16 @@ export function CrudPage({
   const [filtros, setFiltros] = useState<Record<string, string>>(initialFilters ?? {});
   const setF = (k: string, v: string) => setFiltros((s) => ({ ...s, [k]: v }));
 
+  const escopoPermissoes = usePermissoesRotinas();
   const query = useQuery({
     queryKey: [
       ...(readAll ? [table, "lista-completa"] : [table]),
       user?.id,
       roles.join(","),
+      escopoPermissoes.assinatura,
       getModalidade(),
     ],
-    enabled: !!client,
+    enabled: !!client && !escopoPermissoes.carregando,
     queryFn: async () => {
       if (readAll)
         return lerPaginas<Row>((inicio, fim) =>
@@ -463,7 +466,7 @@ export function CrudPage({
 
   const abertoInicial = useRef("");
   const registroInicial = useQuery({
-    queryKey: [table, "editar-registro", user?.id, initialEditId],
+    queryKey: [table, "editar-registro", user?.id, initialEditId, escopoPermissoes.assinatura],
     enabled: !!client && !!initialEditId,
     queryFn: async () => {
       const { data, error } = await client!

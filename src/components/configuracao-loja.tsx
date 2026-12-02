@@ -18,6 +18,7 @@ import { useSupabase } from "@/lib/supabase-provider";
 
 type Parametro = { chave: string; valor: string | null; descricao: string | null };
 const campos: Record<string, { label: string; tipo: "boolean" | "number" | "comissao" }> = {
+  alerta_estoque_minimo: { label: "Notificar estoque abaixo do mínimo", tipo: "boolean" },
   estoque_media_dias: {
     label: "Estoque mínimo: período da média de vendas (dias)",
     tipo: "number",

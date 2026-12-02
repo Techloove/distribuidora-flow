@@ -92,7 +92,10 @@ export function RelatoriosVendas() {
     setPagina(0);
     setPaginaPedidos(0);
   }, [cv.centro, user?.id]);
-  const restrita = roles.includes("representante") && !roles.includes("admin");
+  const restrita =
+    roles.includes("representante") &&
+    !roles.includes("admin") &&
+    !perm.pode("representantes_vendas_outros_ver");
   const permitido = perm.pode("vendas_relatorio_ver");
   const centro = cv.centro || filtros.centro || null;
   const escopo = roles.slice().sort().join(",");
@@ -102,7 +105,10 @@ export function RelatoriosVendas() {
     filtros.inicio <= filtros.fim &&
     (Date.parse(filtros.fim) - Date.parse(filtros.inicio)) / 86400000 <= 366;
   const opcoes = useQuery({
-    queryKey: [...["relatorio_vendas_filtros_230", user?.id, escopo], getModalidade()],
+    queryKey: [
+      ...["relatorio_vendas_filtros_230", user?.id, escopo, perm.assinatura],
+      getModalidade(),
+    ],
     enabled: !!client && permitido,
     queryFn: async () => {
       const { data, error } = await client!.rpc("relatorio_vendas_filtros_230");
@@ -116,6 +122,7 @@ export function RelatoriosVendas() {
         "relatorio_vendas_230",
         user?.id,
         escopo,
+        perm.assinatura,
         filtros.inicio,
         filtros.fim,
         centro,
