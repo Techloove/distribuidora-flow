@@ -1,5 +1,16 @@
 [
   {
+    "versao": "1.70.1",
+    "data": "2026-12-02",
+    "titulo": "Prioriza o representante do cliente nos novos pedidos e orçamentos",
+    "motivo": "Evitar que o vínculo de representante do administrador substitua automaticamente o vendedor da carteira do cliente ao criar um documento.",
+    "novidades": [
+      "Ao selecionar o cliente, administradores passam a receber como padrão o representante do cliente. Representantes sem papel de administrador continuam usando a própria carteira; a seleção manual autorizada permanece disponível.",
+      "Correção administrativa controlada para orçamento em negociação, sem vínculos financeiros ou de carga, com auditoria e preservação de itens, valores, comissão e proteções existentes.",
+      "O instalador específico regulariza somente o orçamento220 identificado no diagnóstico, de KENEDE para GUSTAVO LIBERATI. Não corrige o pedido200 nem altera os demais documentos."
+    ]
+  },
+  {
     "versao": "1.70.0",
     "data": "2026-12-02",
     "titulo": "Auditoria por pedido, cliente e documento financeiro",

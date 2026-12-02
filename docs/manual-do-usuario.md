@@ -1,6 +1,6 @@
 # Manual do usuário — Caparaó System
 
-Versão 1.70.0 · 2026-12-02
+Versão 1.70.1 · 2026-12-02
 
 Este manual orienta o uso; não concede acesso aos módulos. Consulte a versão atual em Ajuda → Manual do usuário no sistema.
 
@@ -163,7 +163,7 @@ Da escolha do cliente à confirmação da venda.
 3. Na impressão, o código do cliente acompanha o Cadastro unificado, pelo vínculo pessoa_id; o código legado é usado somente em cadastros sem esse vínculo. Não é feita renumeração. Na impressão, os dados comerciais de cada produto são consultados pelos pedidos autorizados. A fase380 permite identificar os itens históricos do pedido sem depender da leitura geral do catálogo e sem expor custos. Se algum produto não puder ser identificado, a impressão é interrompida para evitar um documento incompleto.
 4. No filtro Status, marque uma ou mais situações para combinar os pedidos que deseja consultar. As etiquetas de situação abaixo dos totais também podem ser ligadas e desligadas em conjunto; Todos os status ou Todos limpa a seleção de situações. O total e a impressão acompanham os registros filtrados. Total dos documentos inclui os tipos e situações selecionados, não apenas vendas efetivadas.
 5. Selecione o cliente, a forma de pagamento e os dados de entrega. Confira representante e rota.
-6. O administrador pode abrir o pedido e usar Alterar vendedor / representante. Selecione um representante ativo da loja ou compartilhado e confirme. A troca preserva os valores e as regras de comissão gravados no pedido e registra o vínculo anterior e o novo na auditoria. Comissão paga, inclusive parcialmente, impede a troca; agendamentos ainda não pagos precisam ser estornados no módulo de comissões. Orçamentos, pedidos cancelados/recusados e documentos com proteção fiscal mantêm suas restrições.
+6. Ao selecionar o cliente em um novo pedido ou orçamento, o administrador recebe como padrão o representante do cliente, mesmo quando seu login também é representante. Se o cliente não tiver representante, o formulário usa o vínculo do próprio login quando disponível. Representantes sem papel de administrador mantêm a própria carteira. O administrador pode abrir o pedido e usar Alterar vendedor / representante. Selecione um representante ativo da loja ou compartilhado e confirme. A troca preserva os valores e as regras de comissão gravados no pedido e registra o vínculo anterior e o novo na auditoria. Comissão paga, inclusive parcialmente, impede a troca; agendamentos ainda não pagos precisam ser estornados no módulo de comissões. Orçamentos, pedidos cancelados/recusados e documentos com proteção fiscal mantêm suas restrições.
 7. Inclua os produtos da loja e informe as quantidades. Confira preço, descontos, frete e total.
 8. Se estiver preparando um orçamento, use as ações da proposta e registre o aceite antes de convertê-la em pedido. Após instalar a fase377, o representante pode criar o orçamento para um cliente da própria carteira com cadastro/crédito pendente, mesmo sem rota liberada. Ao aceitar esse orçamento com cadastro ou rota ainda pendentes, o documento vira pedido Aguardando aprovação, sem reserva de estoque, parcelas ou comissão. O administrador precisa revisar a rota, definir o limite e liberar o cadastro antes de aprovar ou confirmar a venda. O aceite e a liberação do cadastro não confirmam a venda automaticamente. Clientes já liberados continuam seguindo as regras comerciais de aprovação vigentes.
 9. Envie para aprovação quando necessário e use Confirmar pedido para concluir a venda comercial.
@@ -186,6 +186,7 @@ Cuidados:
 - Clientes novos cadastrados pelo representante podem ter pedidos preenchidos e impressos enquanto o cadastro aguarda revisão. Use Enviar para aprovação de cadastro para colocá-los em análise. É possível iniciar um pedido sem rota para esse cliente pendente; a rota será definida na revisão administrativa. Aprovar ou confirmar fica indisponível até um administrador revisar a rota e liberar o cadastro e o limite em Cadastro Unificado, inclusive para quem tem perfil administrativo. Nenhuma saída de estoque, parcela ou comissão é gerada pelo simples envio. A aprovação do cadastro não substitui a análise comercial do pedido.
 - Representante sem perfil administrador não pode aprovar ou recusar pedidos. Se faltar estoque disponível na loja, pode imprimir e enviar para aprovação comercial; não pode confirmar a venda, mesmo quando o produto permite estoque negativo ou já recebeu aprovação. A gestão deve analisar e confirmar conforme suas permissões.
 - Confirmar pedido pode baixar estoque e gerar contas a receber e comissão prevista. Aguarde o resultado e confira o pedido antes de repetir a ação.
+- A fase385 permite uma correção administrativa controlada do representante de um orçamento em negociação e dentro da validade, para alinhá-lo à carteira atual do cliente. Exige cadastro consistente, representante ativo da loja e ausência de títulos, boletos, comissões apuradas ou cargas. A correção preserva os valores e registra o histórico; não libera a edição direta de representantes de orçamentos. O instalador específico do orçamento220 corrige somente o documento identificado no diagnóstico, de KENEDE para GUSTAVO LIBERATI.
 - O administrador pode usar Cancelar pedido · administrador até a montagem da carga, antes da saída, descrevendo um motivo com pelo menos 10 caracteres. Reservas são liberadas e somente saídas de estoque já registradas são revertidas. Em etapas iniciais, títulos não recebidos e sem vínculos são excluídos com auditoria; títulos ligados a boletos e históricos financeiros são preservados como cancelados.
 - Depois da saída, use Devolver itens e ajustar financeiro. Informe as quantidades integral ou parcialmente devolvidas, a condição de cada produto e o motivo; confirme o recebimento físico. Avarias não voltam ao saldo disponível. Na devolução parcial, os títulos afetados ficam cancelados no histórico e um novo título representa o saldo restante. Na integral, o pedido fica Devolvido.
 - Orçamento não é uma venda confirmada. Não gere movimentação manual para simular sua confirmação.
@@ -611,6 +612,14 @@ Cuidados:
 ## Histórico de versões
 
 Notas preservadas desde a primeira versão numerada. Consulte as instruções atuais para operar o sistema.
+
+### v1.70.1 · 2026-12-02 · Prioriza o representante do cliente nos novos pedidos e orçamentos
+
+Motivo da atualização: Evitar que o vínculo de representante do administrador substitua automaticamente o vendedor da carteira do cliente ao criar um documento.
+
+- Ao selecionar o cliente, administradores passam a receber como padrão o representante do cliente. Representantes sem papel de administrador continuam usando a própria carteira; a seleção manual autorizada permanece disponível.
+- Correção administrativa controlada para orçamento em negociação, sem vínculos financeiros ou de carga, com auditoria e preservação de itens, valores, comissão e proteções existentes.
+- O instalador específico regulariza somente o orçamento220 identificado no diagnóstico, de KENEDE para GUSTAVO LIBERATI. Não corrige o pedido200 nem altera os demais documentos.
 
 ### v1.70.0 · 2026-12-02 · Auditoria por pedido, cliente e documento financeiro
 

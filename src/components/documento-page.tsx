@@ -1,3 +1,4 @@
+import { representantePadraoDocumento } from "@/lib/representante-documento";
 import { NegociarPrecoItem } from "@/components/negociar-preco-item";
 import { lerDatasPedido } from "@/lib/datas-pedido-consulta";
 import { indexarPrimeiro } from "@/lib/indices-listas";
@@ -675,7 +676,14 @@ export function DocumentoPage({
         payload["rota_id"] = header["rota"] || null;
         payload["previsao_entrega"] = header["previsao"] || null;
         payload["forma_pagamento_id"] = header["forma"] || null;
-        payload["representante_id"] = header["representante"] || meuRepresentante || null;
+        payload["representante_id"] =
+          header["representante"] ||
+          representantePadraoDocumento(
+            roles,
+            parceirosPorId.get(header["partner"])?.["representante_id"],
+            meuRepresentante,
+          ) ||
+          null;
       }
       if (!payload[config.partnerKey]) throw new Error(`Selecione o ${config.partnerLabel}`);
       if (!payload["centro_id"]) {
@@ -1261,8 +1269,10 @@ export function DocumentoPage({
             rota: String(p?.["rota_id"] ?? ""),
             centro: String(p?.["centro_id"] ?? h["centro"] ?? ""),
             forma: String(formaCliente?.["id"] ?? ""),
-            representante: String(
-              meuRepresentante || p?.["representante_id"] || h["representante"] || "",
+            representante: representantePadraoDocumento(
+              roles,
+              p?.["representante_id"],
+              meuRepresentante,
             ),
           }
         : {}),
