@@ -1,6 +1,6 @@
 # Manual do usuário — Caparaó System
 
-Versão 1.69.0 · 2026-12-02
+Versão 1.70.0 · 2026-12-02
 
 Este manual orienta o uso; não concede acesso aos módulos. Consulte a versão atual em Ajuda → Manual do usuário no sistema.
 
@@ -8,7 +8,7 @@ Este manual orienta o uso; não concede acesso aos módulos. Consulte a versão 
 
 Entenda o menu, o perfil de acesso e a loja selecionada.
 
-1. Entre com seu e-mail e senha. Após a aprovação, use a mesma senha definida no primeiro cadastro. No primeiro acesso, conclua o cadastro solicitado antes de operar.
+1. Entre com seu e-mail e senha. Após a aprovação, use a mesma senha definida no primeiro cadastro. No primeiro acesso, conclua o cadastro solicitado antes de operar. O nome do representante é padronizado em maiúsculas no formulário e, após aplicar a fase383, também no servidor. Essa fase corrige a grafia do nome da Jeannye nos cadastros vinculados, sem alterar suas permissões, carteira ou comissão.
 2. Para trocar sua senha, use Alterar minha senha no menu e informe a senha atual e a nova senha duas vezes. Você pode trocar novamente sempre que precisar; não há um limite total de trocas, mas o serviço pode limitar muitas tentativas em pouco tempo.
 3. Se esqueceu sua senha, preencha o e-mail na tela de entrada e clique Esqueci minha senha. Abra o link recebido no e-mail, defina uma nova senha e entre novamente. O link expira e deve ser solicitado novamente se já foi usado. Redefinir a senha não aprova um cadastro pendente.
 4. Escolha a loja no seletor no topo da tela. Confira a loja antes de lançar pedidos, movimentações ou documentos.
@@ -519,13 +519,15 @@ Administre os acessos e acompanhe as cópias de segurança.
 
 1. Em Usuários e papéis, o administrador atribui perfis, módulos, lojas e rotinas conforme a responsabilidade de cada pessoa.
 2. Em Auditoria, consulte os cartões de criação, alteração, exclusão e outras operações. Cada evento informa responsável e horário. Os contadores resumem somente a página exibida. Use Ver detalhes para comparar os valores anteriores e novos; cadastros novos mostram os valores cadastrados, e exclusões mostram os valores anteriores. Apenas os campos realmente diferentes entram na comparação. Localizar campo ajuda a encontrar valores, cliente, loja e outras informações.
-3. Os nomes de lojas, clientes, produtos e demais vínculos são consultados somente ao abrir o evento, usando as permissões existentes. Esses nomes refletem o cadastro atual; os valores históricos e códigos originais continuam preservados em Dados técnicos. Um vínculo excluído, indisponível ou sem acesso não tem seu nome inventado.
-4. Para pesquisar em todo o histórico, aplique db/fase382_auditoria_consulta.sql. A consulta é somente leitura e conserva as políticas de acesso. Busque pelo responsável ou pelo conteúdo gravado no evento (nomes, documentos e códigos); a busca não procura por todos os nomes atuais dos vínculos. Os filtros de módulo, tipo e data são executados no banco, com 50 eventos por página. Sem essa fase, a visualização e os filtros de módulo, tipo e data continuam disponíveis, mas a busca textual fica pendente. Imprimir página imprime os eventos da página atual.
-5. Em Manutenção do sistema → Backup dos dados, o administrador pode solicitar uma cópia e acompanhar o histórico.
-6. Aguarde o resultado Cópia externa verificada. Aguardando executor indica apenas uma solicitação na fila. Novas tabelas entram automaticamente na próxima cópia completa. A recuperação alcança os dados da última cópia concluída; lançamentos posteriores exigem outra cópia ou recuperação contínua do provedor.
-7. Em uma cópia concluída com download disponível, use Restaurar para conferência e confirme. O executor consulta a fila a cada hora, importa o pacote completo em banco separado, compara registros e descarta o ambiente. Veja o resultado em Ver conferências. A rotina exige a fase378 aplicada. Não substitui a produção nem valida login, chaves do provedor e integrações externas; a entrada em uso depende do responsável técnico.
-8. Consulte o número da versão no menu e informe-o ao pedir suporte.
-9. Em Manutenção do sistema, consulte Diagnóstico de integridade para conferir estoque por loja, reservas, preços e vínculos financeiros. O diagnóstico respeita as lojas autorizadas.
+3. Em Histórico de um registro, escolha Pedido, Cliente, Contas a receber ou Contas a pagar. Informe o número exato do pedido, o código do cliente no cadastro unificado ou o documento financeiro e clique Consultar registro. Para uma parcela específica, informe documento/parcela, como SN10/1; sem a parcela, são consultados todos os títulos daquele documento. Limpar registro retorna à auditoria geral. A consulta exige a fase384 e mantém os filtros de módulo, tipo, texto e período aplicados abaixo.
+4. A trilha reúne os eventos disponíveis do registro e dos vínculos identificados, incluindo itens, títulos, boletos e recebimentos. Registros excluídos continuam pesquisáveis quando o identificador comercial e os vínculos estiverem preservados na auditoria. A busca não recria operações que nunca foram auditadas nem eventos removidos pela retenção do histórico. As permissões existentes continuam sendo aplicadas no servidor.
+5. Os nomes de lojas, clientes, produtos e demais vínculos são consultados somente ao abrir o evento, usando as permissões existentes. Esses nomes refletem o cadastro atual; os valores históricos e códigos originais continuam preservados em Dados técnicos. Um vínculo excluído, indisponível ou sem acesso não tem seu nome inventado.
+6. Para pesquisar em todo o histórico, aplique db/fase382_auditoria_consulta.sql. A consulta é somente leitura e conserva as políticas de acesso. Busque pelo responsável ou pelo conteúdo gravado no evento (nomes, documentos e códigos); a busca não procura por todos os nomes atuais dos vínculos. Os filtros de módulo, tipo e data são executados no banco, com 50 eventos por página. Sem essa fase, a visualização e os filtros de módulo, tipo e data continuam disponíveis, mas a busca textual fica pendente. Imprimir página imprime os eventos da página atual.
+7. Em Manutenção do sistema → Backup dos dados, o administrador pode solicitar uma cópia e acompanhar o histórico.
+8. Aguarde o resultado Cópia externa verificada. Aguardando executor indica apenas uma solicitação na fila. Novas tabelas entram automaticamente na próxima cópia completa. A recuperação alcança os dados da última cópia concluída; lançamentos posteriores exigem outra cópia ou recuperação contínua do provedor.
+9. Em uma cópia concluída com download disponível, use Restaurar para conferência e confirme. O executor consulta a fila a cada hora, importa o pacote completo em banco separado, compara registros e descarta o ambiente. Veja o resultado em Ver conferências. A rotina exige a fase378 aplicada. Não substitui a produção nem valida login, chaves do provedor e integrações externas; a entrada em uso depende do responsável técnico.
+10. Consulte o número da versão no menu e informe-o ao pedir suporte.
+11. Em Manutenção do sistema, consulte Diagnóstico de integridade para conferir estoque por loja, reservas, preços e vínculos financeiros. O diagnóstico respeita as lojas autorizadas.
 
 Cuidados:
 
@@ -609,6 +611,14 @@ Cuidados:
 ## Histórico de versões
 
 Notas preservadas desde a primeira versão numerada. Consulte as instruções atuais para operar o sistema.
+
+### v1.70.0 · 2026-12-02 · Auditoria por pedido, cliente e documento financeiro
+
+Motivo da atualização: Permitir localizar a trilha de um pedido, cliente ou título pelo identificador usado no dia a dia, sem depender de códigos internos.
+
+- Nova consulta em Auditoria: informe o número do pedido, o código do cliente ou o documento financeiro; use documento/parcela para consultar um título específico.
+- A fase384 reúne eventos do registro e dos vínculos disponíveis, incluindo itens, parcelas, boletos e recebimentos. Conserva filtros, paginação e permissões, e pesquisa registros excluídos quando identificadores e vínculos estão preservados no histórico.
+- A fase383 padroniza os nomes do cadastro inicial de representantes em maiúsculas e corrige pontualmente o nome da Jeannye nos cadastros vinculados. A instalação inclui uma consulta para conferir documentos criados, vínculos atuais e eventos históricos dela.
 
 ### v1.69.0 · 2026-12-02 · Auditoria visual com comparação de alterações e busca paginada
 

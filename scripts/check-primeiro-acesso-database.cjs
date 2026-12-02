@@ -90,6 +90,12 @@ const root = path.resolve(__dirname, ".."),
     const oldOid = (await db.query("select 'can_operate(uuid)'::regprocedure::oid n")).rows[0].n;
     await apply();
     await apply();
+    const maiusculas = fs.readFileSync(
+      path.join(root, "db/fase383_nome_representante_maiusculo.sql"),
+      "utf8",
+    );
+    await db.exec(maiusculas);
+    await db.exec(maiusculas);
     assert.equal(
       (await db.query("select 'can_operate(uuid)'::regprocedure::oid n")).rows[0].n,
       oldOid,
@@ -103,6 +109,10 @@ const root = path.resolve(__dirname, ".."),
     await db.exec(`select set_config('request.jwt.claim.sub','',false);
       insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data) values('${id(100)}','novo@example.test',now(),'{"nome":"Novo representante"}');
       insert into clientes(id,representante_id) values('${id(500)}','${id(20)}');`);
+    assert.equal(
+      (await db.query("select nome from profiles where id=$1", [id(100)])).rows[0].nome,
+      "NOVO REPRESENTANTE",
+    );
     await login(100);
     await assert.rejects(db.query("select meu_cadastro_inicial_238()"), /após aprovação/);
     await assert.rejects(db.query("select completar_meu_cadastro_238('{}')"), /após aprovação/);
@@ -181,6 +191,11 @@ const root = path.resolve(__dirname, ".."),
     await assert.rejects(complete(payload), /após aprovação/);
     await db.exec("reset role");
     const rep = (await db.query("select * from representantes where id=$1", [id(20)])).rows[0];
+    assert.equal(rep.nome, "REPRESENTANTE COMPLETO");
+    assert.equal(
+      (await db.query("select nome from profiles where id=$1", [id(100)])).rows[0].nome,
+      "REPRESENTANTE COMPLETO",
+    );
     assert.equal(rep.pessoa_id, pessoa);
     assert.equal(rep.profile_id, id(100));
     assert.equal(Number(rep.comissao_percentual), 7.5);
@@ -192,6 +207,7 @@ const root = path.resolve(__dirname, ".."),
       "Não duplica carteira",
     );
     const person = (await db.query("select * from pessoas where id=$1", [pessoa])).rows[0];
+    assert.equal(person.razao_social, "REPRESENTANTE COMPLETO");
     assert.equal(person.is_representante, true);
     assert.equal(person.is_usuario, true);
     assert.equal(person.profile_id, id(100));
@@ -251,8 +267,53 @@ const root = path.resolve(__dirname, ".."),
         .rows[0].ok,
       false,
     );
+    await db.exec(`reset role;select set_config('request.jwt.claim.sub','',false);
+      insert into auth.users(id,email,raw_user_meta_data) values('${id(200)}','jeannye@example.test','{"nome":"Jeannye Pereira de Abreu Moreira"}');
+      update profiles set nome='Jeannye Pereira de Abreu Moreira' where id='${id(200)}';
+      insert into representantes(id,nome,profile_id,pessoa_id,regiao,comissao_percentual) values('881921c7-4906-4bf3-864d-12aecfb3ba34','Jeannye Pereira de Abreu Moreira','${id(200)}','${id(201)}','Zona preservada',7.5);
+      insert into pessoas(id,razao_social,profile_id,is_representante,is_usuario,regiao,comissao_percentual) values('${id(201)}','Jeannye Pereira de Abreu Moreira','${id(200)}',true,true,'Zona preservada',7.5);
+      update representantes set pessoa_id='${id(201)}' where id='881921c7-4906-4bf3-864d-12aecfb3ba34';`);
+    const before = (
+      await db.query(
+        "select to_jsonb(r)-'nome' dados from representantes r where id='881921c7-4906-4bf3-864d-12aecfb3ba34'",
+      )
+    ).rows[0].dados;
+    await db.exec(maiusculas);
+    await db.exec(maiusculas);
+    for (const [table, column, identifier] of [
+      ["representantes", "nome", "881921c7-4906-4bf3-864d-12aecfb3ba34"],
+      ["profiles", "nome", id(200)],
+      ["pessoas", "razao_social", id(201)],
+    ])
+      assert.equal(
+        (await db.query(`select ${column} nome from ${table} where id=$1`, [identifier])).rows[0]
+          .nome,
+        "JEANNYE PEREIRA DE ABREU MOREIRA",
+      );
+    assert.deepEqual(
+      (
+        await db.query(
+          "select to_jsonb(r)-'nome' dados from representantes r where id='881921c7-4906-4bf3-864d-12aecfb3ba34'",
+        )
+      ).rows[0].dados,
+      before,
+    );
+    await db.exec(`alter table auditoria add column created_at timestamptz default now();
+      alter table clientes add column razao_social text;
+      create table pedidos(id uuid primary key,numero int,tipo_documento text,status text,data_pedido date,created_at timestamptz default now(),created_by uuid,representante_id uuid,centro_id uuid,cliente_id uuid);
+      insert into pedidos(id,numero,tipo_documento,status,data_pedido,created_by,representante_id) values('${id(900)}',901,'orcamento','rascunho','2026-12-02','${id(200)}','${id(20)}');
+      insert into auditoria(tabela,registro_id,acao,user_id,detalhe) values('pedidos','${id(901)}','delete_campos','${id(200)}','{"antes":{"numero":900},"depois":{}}');`);
+    const historico = (
+      await db.query(
+        fs.readFileSync(path.join(root, "scripts/sql/diagnostico-pedidos-jeannye.sql"), "utf8"),
+      )
+    ).rows[0].diagnostico;
+    assert.equal(historico.total_criados_pelo_login, 1);
+    assert.equal(historico.total_vinculados_atualmente, 0);
+    assert.equal(historico.historico_disponivel.length, 1);
+    assert.equal(historico.documentos_atuais[0].numero, 901);
     console.log(
-      "Primeiro acesso OK: aprovação real221, helpers/OIDs, bloqueio RLS, proteção contra PATCH/elevação, validação, duplicidade com rollback, gatilho real198, carteira/comissão/centros preservados, legado e reexecução.",
+      "Primeiro acesso OK: aprovação real221, helpers/OIDs, bloqueio RLS, proteção contra PATCH/elevação, validação, duplicidade com rollback, gatilho real198, carteira/comissão/centros preservados, legado, maiúsculas, histórico por criador/exclusão e reexecução.",
     );
   } finally {
     await db.close();

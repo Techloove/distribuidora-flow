@@ -134,6 +134,8 @@ fs.mkdirSync(out, { recursive: true });
               : table.startsWith("pode_")
                 ? true
                 : [];
+      if (table === "auditoria_registro_384")
+        body = { rows: events.slice(0, 1), proxima: false, encontrado: true };
       if (u.pathname === "/auth/v1/user") body = { id: uid, email: "teste@example.invalid" };
       if (Array.isArray(body) && !u.pathname.includes("/rpc/")) {
         const ids = u.searchParams.get("id");
@@ -198,6 +200,25 @@ fs.mkdirSync(out, { recursive: true });
       calls.filter((c) => c.table.startsWith("auditoria")).every((c) => c.method === "GET"),
     );
     assert.deepEqual(errors, []);
+    await page.getByRole("button", { name: "Limpar", exact: true }).click();
+    await page.getByText("Página 1 · 50 evento(s)", { exact: true }).waitFor();
+    await page.getByLabel("Número do pedido", { exact: true }).fill("188");
+    assert.equal(calls.filter((c) => c.table === "auditoria_registro_384").length, 0);
+    await page.getByRole("button", { name: "Consultar registro", exact: true }).click();
+    await page.getByText("Consultando: Pedido · 188", { exact: true }).waitFor();
+    await page.getByText("Página 1 · 1 evento(s)", { exact: true }).waitFor();
+    await page.getByLabel("Consultar histórico de", { exact: true }).selectOption("receber");
+    await page.getByLabel("Documento financeiro", { exact: true }).fill("SN10/1");
+    await page.getByRole("button", { name: "Consultar registro", exact: true }).click();
+    await page.getByText("Consultando: Contas a receber · SN10/1", { exact: true }).waitFor();
+    await page.getByText("Página 1 · 1 evento(s)", { exact: true }).waitFor();
+    await page.getByLabel("Consultar histórico de", { exact: true }).selectOption("cliente");
+    await page.getByLabel("Código do cliente", { exact: true }).fill("197");
+    await page.getByRole("button", { name: "Consultar registro", exact: true }).click();
+    await page.getByText("Consultando: Cliente · 197", { exact: true }).waitFor();
+    await page.getByText("Página 1 · 1 evento(s)", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Limpar registro", exact: true }).click();
+    await page.getByText("Página 1 · 50 evento(s)", { exact: true }).waitFor();
     await context.close();
     for (const width of [390, 768]) {
       const t = await create(width);

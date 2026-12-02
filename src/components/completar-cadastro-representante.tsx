@@ -142,7 +142,8 @@ function FormularioCadastro({ inicial }: { inicial: Cadastro }) {
               onChange={(e) =>
                 setDados({
                   ...dados,
-                  [key]: key === "uf" ? e.target.value.toUpperCase() : e.target.value,
+                  [key]:
+                    key === "uf" || key === "nome" ? e.target.value.toUpperCase() : e.target.value,
                 })
               }
             />

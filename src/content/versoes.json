@@ -1,5 +1,16 @@
 [
   {
+    "versao": "1.70.0",
+    "data": "2026-12-02",
+    "titulo": "Auditoria por pedido, cliente e documento financeiro",
+    "motivo": "Permitir localizar a trilha de um pedido, cliente ou título pelo identificador usado no dia a dia, sem depender de códigos internos.",
+    "novidades": [
+      "Nova consulta em Auditoria: informe o número do pedido, o código do cliente ou o documento financeiro; use documento/parcela para consultar um título específico.",
+      "A fase384 reúne eventos do registro e dos vínculos disponíveis, incluindo itens, parcelas, boletos e recebimentos. Conserva filtros, paginação e permissões, e pesquisa registros excluídos quando identificadores e vínculos estão preservados no histórico.",
+      "A fase383 padroniza os nomes do cadastro inicial de representantes em maiúsculas e corrige pontualmente o nome da Jeannye nos cadastros vinculados. A instalação inclui uma consulta para conferir documentos criados, vínculos atuais e eventos históricos dela."
+    ]
+  },
+  {
     "versao": "1.69.0",
     "data": "2026-12-02",
     "titulo": "Auditoria visual com comparação de alterações e busca paginada",

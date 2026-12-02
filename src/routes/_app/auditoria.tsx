@@ -61,6 +61,14 @@ function AuditoriaPage() {
   const { client, canManage, user } = useSupabase();
   const [filtros, setFiltros] = useState<Filtros>({});
   const [consulta, setConsulta] = useState({ filtros: {} as Filtros, pagina: 0 });
+  const [registroDigitado, setRegistroDigitado] = useState({ tipo: "pedido", codigo: "" });
+  const [registro, setRegistro] = useState<{ tipo: string; codigo: string } | null>(null);
+  const tiposRegistro: Record<string, string> = {
+    pedido: "Pedido",
+    cliente: "Cliente",
+    receber: "Contas a receber",
+    pagar: "Contas a pagar",
+  };
   const [evento, setEvento] = useState<EventoAuditoria | null>(null);
   useEffect(() => {
     const timer = setTimeout(() => setConsulta({ filtros, pagina: 0 }), 350);
@@ -69,9 +77,35 @@ function AuditoriaPage() {
   const f = consulta.filtros;
   const datasInvalidas = !!(f.de && f.ate && f.de > f.ate);
   const logs = useQuery({
-    queryKey: ["auditoria-visual", user?.id, consulta],
+    queryKey: ["auditoria-visual", user?.id, consulta, registro],
     enabled: !!client && canManage && !datasInvalidas,
     queryFn: async () => {
+      if (registro) {
+        const { data, error } = await client!.rpc("auditoria_registro_384", {
+          _tipo: registro.tipo,
+          _codigo: registro.codigo,
+          _pagina: consulta.pagina,
+          _filtros: f,
+        });
+        if (error) {
+          if (["PGRST202", "42883"].includes(error.code))
+            throw new Error(
+              "Aplique db/fase384_auditoria_por_registro.sql no Supabase para consultar a trilha por registro.",
+            );
+          throw new Error(error.message);
+        }
+        const resultado = data as {
+          rows: EventoAuditoria[];
+          proxima: boolean;
+          encontrado: boolean;
+        };
+        return {
+          rows: resultado.rows,
+          proxima: resultado.proxima,
+          legado: false,
+          encontrado: resultado.encontrado,
+        };
+      }
       const ler = async (legado: boolean) => {
         let q = client!
           .from(legado ? "auditoria" : "auditoria_consulta_382")
@@ -158,6 +192,87 @@ function AuditoriaPage() {
         </p>
       ) : (
         <div className="space-y-4">
+          <form
+            className="no-print rounded-xl border bg-card p-4 space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!registroDigitado.codigo.trim()) return;
+              setConsulta((s) => ({ ...s, pagina: 0 }));
+              setRegistro({ tipo: registroDigitado.tipo, codigo: registroDigitado.codigo.trim() });
+            }}
+          >
+            <h2 className="font-semibold">Histórico de um registro</h2>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[180px_1fr_auto_auto] sm:items-end">
+              <label className="space-y-1 text-sm">
+                <span>Consultar histórico de</span>
+                <select
+                  aria-label="Consultar histórico de"
+                  className="h-10 w-full rounded-xl border bg-background px-3"
+                  value={registroDigitado.tipo}
+                  onChange={(e) => setRegistroDigitado((s) => ({ ...s, tipo: e.target.value }))}
+                >
+                  {Object.entries(tiposRegistro).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="space-y-1 text-sm">
+                <span>
+                  {registroDigitado.tipo === "pedido"
+                    ? "Número do pedido"
+                    : registroDigitado.tipo === "cliente"
+                      ? "Código do cliente"
+                      : "Documento financeiro"}
+                </span>
+                <Input
+                  required
+                  maxLength={100}
+                  value={registroDigitado.codigo}
+                  placeholder={
+                    registroDigitado.tipo === "pedido"
+                      ? "Ex.: 188"
+                      : registroDigitado.tipo === "cliente"
+                        ? "Ex.: 197"
+                        : "Ex.: SN10 ou SN10/1"
+                  }
+                  onChange={(e) => setRegistroDigitado((s) => ({ ...s, codigo: e.target.value }))}
+                />
+              </label>
+              <Button type="submit" disabled={logs.isFetching}>
+                Consultar registro
+              </Button>
+              {registro && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => {
+                    setRegistro(null);
+                    setConsulta((s) => ({ ...s, pagina: 0 }));
+                  }}
+                >
+                  Limpar registro
+                </Button>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Reúne os eventos registrados do cadastro e dos documentos vinculados, inclusive itens
+              e lançamentos financeiros. Os filtros abaixo continuam aplicados. Documentos
+              financeiros sem a parcela consultam todas as parcelas com o mesmo documento.
+            </p>
+            {registro && (
+              <p role="status" className="text-sm font-medium">
+                Consultando: {tiposRegistro[registro.tipo]} · {registro.codigo}
+              </p>
+            )}
+            {registro && logs.data && "encontrado" in logs.data && !logs.data.encontrado && (
+              <p className="text-sm text-muted-foreground">
+                Registro não localizado pelo código informado nos cadastros acessíveis ou no
+                histórico disponível.
+              </p>
+            )}
+          </form>
           <FilterBar onClear={() => setFiltros({})}>
             <FilterText
               label="Buscar no histórico"
