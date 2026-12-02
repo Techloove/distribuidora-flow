@@ -3,6 +3,7 @@ import { useSupabase } from "@/lib/supabase-provider";
 import { useAcesso } from "@/lib/permissoes";
 
 export const ACOES_ROTINAS = {
+  comissoes_pagar: "/comissoes",
   representantes_vendas_outros_ver: "/pedidos",
   representantes_clientes_outros_ver: "/pessoas",
   representantes_clientes_outros_operar: "/pessoas",
@@ -88,6 +89,7 @@ const CAPACIDADES: Partial<Record<AcaoRotina, readonly string[]>> = {
   sicoob_operar: ["financeiro"],
   pix_gerar: ["financeiro"],
   comissao_proporcional_operar: ["financeiro"],
+  comissoes_pagar: ["financeiro"],
   compra_xml_importar: ["estoque", "expedicao", "financeiro"],
   indicadores_comparar: [],
   integridade_ver: [],

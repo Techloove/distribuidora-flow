@@ -371,7 +371,7 @@ export function ComissaoProporcional() {
                   value={valores[id] ?? String(r["disponivel"])}
                   onChange={(e) => setValores((s) => ({ ...s, [id]: e.target.value }))}
                 />
-                {perm.pode("comissao_proporcional_operar") && (
+                {perm.pode("comissao_proporcional_operar") && perm.pode("comissoes_pagar") && (
                   <Button
                     disabled={rpc.isPending || !(Number(valores[id] ?? r["disponivel"]) > 0)}
                     onClick={() => {
@@ -409,30 +409,32 @@ export function ComissaoProporcional() {
           return (
             <div key={id} className="border-b py-2 text-sm">
               {brl(p["valor"])} · {String(t?.["status"] ?? "")} · baixado {brl(t?.["valor_pago"])}
-              {perm.pode("comissao_proporcional_operar") && t?.["status"] !== "cancelado" && (
-                <div className="flex gap-2">
-                  <Input
-                    aria-label={`Motivo do estorno ${id}`}
-                    placeholder="Motivo do estorno"
-                    value={motivos[id] ?? ""}
-                    onChange={(e) => setMotivos((s) => ({ ...s, [id]: e.target.value }))}
-                  />
-                  <Button
-                    variant="outline"
-                    disabled={
-                      rpc.isPending || !motivos[id]?.trim() || Number(t?.["valor_pago"]) > 0
-                    }
-                    onClick={() =>
-                      rpc.mutate({
-                        nome: "estornar_comissao_217",
-                        args: { _parcela: id, _motivo: motivos[id] },
-                      })
-                    }
-                  >
-                    Estornar agendamento
-                  </Button>
-                </div>
-              )}
+              {perm.pode("comissao_proporcional_operar") &&
+                perm.pode("comissoes_pagar") &&
+                t?.["status"] !== "cancelado" && (
+                  <div className="flex gap-2">
+                    <Input
+                      aria-label={`Motivo do estorno ${id}`}
+                      placeholder="Motivo do estorno"
+                      value={motivos[id] ?? ""}
+                      onChange={(e) => setMotivos((s) => ({ ...s, [id]: e.target.value }))}
+                    />
+                    <Button
+                      variant="outline"
+                      disabled={
+                        rpc.isPending || !motivos[id]?.trim() || Number(t?.["valor_pago"]) > 0
+                      }
+                      onClick={() =>
+                        rpc.mutate({
+                          nome: "estornar_comissao_217",
+                          args: { _parcela: id, _motivo: motivos[id] },
+                        })
+                      }
+                    >
+                      Estornar agendamento
+                    </Button>
+                  </div>
+                )}
             </div>
           );
         })}

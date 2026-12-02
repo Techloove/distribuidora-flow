@@ -1,3 +1,5 @@
+import { useCentro } from "@/lib/centro-store";
+import { usePrazoPadraoLoja } from "@/lib/prazo-padrao-loja";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { CrudPage, type CrudField } from "@/components/crud-page";
@@ -64,18 +66,31 @@ const fields: CrudField[] = [
 ];
 
 function FormasPagamentoPage() {
+  const { centro } = useCentro();
+  const prazo = usePrazoPadraoLoja(centro);
   return (
     <ErpLayout
       title="Formas de pagamento"
-      description="Prazos contados da data do pedido. Exemplo: boleto 20/40/60 = 3 parcelas, primeira em 20 dias e intervalo de 20 dias. Preencha os campos; o nome é apenas uma identificação."
+      description="Prazos contados da aprovação do pedido. Exemplo: boleto 20/40/60 = 3 parcelas, primeira em 20 dias e intervalo de 20 dias. Preencha os campos; o nome é apenas uma identificação."
     >
-      <CrudPage
-        table="formas_pagamento"
-        fields={fields}
-        orderBy="nome"
-        emptyLabel="Nenhuma forma de pagamento cadastrada ainda."
-        searchColumns={["codigo", "nome", "tipo"]}
-      />
+      {centro && prazo.isPending ? (
+        <p>Carregando intervalo padrão da loja…</p>
+      ) : (
+        <CrudPage
+          table="formas_pagamento"
+          fields={fields}
+          defaultValues={{ intervalo_dias: String(prazo.data ?? 30) }}
+          orderBy="nome"
+          emptyLabel="Nenhuma forma de pagamento cadastrada ainda."
+          searchColumns={["codigo", "nome", "tipo"]}
+        />
+      )}
+      {prazo.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          Não foi possível consultar a sugestão da loja. Confira o intervalo antes de salvar a
+          condição.
+        </p>
+      )}
     </ErpLayout>
   );
 }

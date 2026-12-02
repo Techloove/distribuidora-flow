@@ -1,3 +1,4 @@
+import { usePermissoesRotinas } from "@/lib/permissoes-rotinas";
 import { mensagemErroComissoes } from "@/lib/comissoes-consulta";
 import { lerPaginas } from "@/lib/paginacao";
 import { brl, mesBr as mesPadrao, dataBr as dataPadrao } from "@/lib/formatacao";
@@ -78,6 +79,8 @@ function ComissoesPage() {
   const { client, roles } = useSupabase();
   const { centro } = useCentro();
   const queryClient = useQueryClient();
+  const permissoes = usePermissoesRotinas();
+  const podePagar = permissoes.pode("comissoes_pagar");
   const canFinance =
     roles.includes("admin") || roles.includes("gestor") || roles.includes("financeiro");
 
@@ -230,6 +233,7 @@ function ComissoesPage() {
 
   const pagar = useMutation({
     mutationFn: async () => {
+      if (!podePagar) throw new Error("Pagamento de comissões não liberado para sua conta.");
       const ids = [...selecionadas];
       const reps = new Set(
         linhas
@@ -261,6 +265,7 @@ function ComissoesPage() {
 
   const cancelarLote = useMutation({
     mutationFn: async (id: string) => {
+      if (!podePagar) throw new Error("Estorno de comissões não liberado para sua conta.");
       const { error } = await client!.rpc("cancelar_pagamento_comissao", {
         _pagamento_id: id,
         _motivo: "estorno manual",
@@ -462,7 +467,7 @@ function ComissoesPage() {
                 </Button>
                 <Button
                   size="sm"
-                  disabled={!canFinance || selecionadas.size === 0}
+                  disabled={!podePagar || selecionadas.size === 0}
                   onClick={() => setPagarAberto(true)}
                 >
                   Pagar e gerar conta a pagar
@@ -692,7 +697,7 @@ function ComissoesPage() {
                               size="sm"
                               variant="outline"
                               disabled={
-                                !canFinance ||
+                                !podePagar ||
                                 String(l["status"]) === "cancelado" ||
                                 cancelarLote.isPending
                               }
@@ -762,7 +767,7 @@ function ComissoesPage() {
             <Button variant="outline" onClick={() => setPagarAberto(false)}>
               Cancelar
             </Button>
-            <Button onClick={() => pagar.mutate()} disabled={pagar.isPending}>
+            <Button onClick={() => pagar.mutate()} disabled={pagar.isPending || !podePagar}>
               {pagar.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
               Confirmar pagamento
             </Button>

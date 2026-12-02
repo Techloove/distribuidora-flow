@@ -1,6 +1,6 @@
 # Manual do usuário — Caparaó System
 
-Versão 1.71.1 · 2026-12-02
+Versão 1.72.0 · 2026-12-02
 
 Este manual orienta o uso; não concede acesso aos módulos. Consulte a versão atual em Ajuda → Manual do usuário no sistema.
 
@@ -146,7 +146,7 @@ Configure condições comerciais e confira sua aplicação no pedido.
 
 1. Em Promoção, escolha a campanha e edite os produtos, preços e período de validade na mesma área de trabalho.
 2. Confira loja, vigência e condições da campanha antes de ativar.
-3. Cadastre as formas de pagamento e suas condições de parcelamento no módulo correspondente.
+3. Cadastre as formas de pagamento e suas condições de parcelamento no módulo correspondente. Com uma loja selecionada, uma nova condição sugere o intervalo padrão configurado nessa loja. Você pode ajustar esse valor antes de salvar; condições já cadastradas mantêm seus prazos.
 4. Ao montar o pedido, confira o preço aplicado, descontos, parcelas e total antes de confirmar.
 
 Cuidados:
@@ -506,7 +506,8 @@ Consulte a apuração e configure regras e faixas conforme o acesso concedido.
 4. A apuração considera pedidos aprovados e etapas seguintes. A competência usa a aprovação do ciclo, não a entrega nem a data comercial. O cadastro Recebe comissão pode desabilitar a comissão do representante.
 5. Em Regras de comissão, informe nome, representante e cliente quando específicos, UF, percentual, prioridade e vigência. Confira a marcação Ativa. Campos de representante e cliente vazios ampliam a abrangência da regra.
 6. Em Comissão escalonada, configure representante, período de apuração, base de cálculo, limites De/Até e percentual. Até vazio representa ausência de limite superior; Progressiva identifica faixas por trechos de volume.
-7. Antes de gerar pagamento, confira os pedidos selecionados e os dados pedidos pelo diálogo Pagar comissões. A geração de conta a pagar não comprova a transferência ao representante; a baixa ocorre no financeiro.
+7. Após a fase391, Pagar e estornar comissões controla geração/cancelamento de lotes, agendamento proporcional e alterações financeiras nos títulos vinculados. O papel financeiro e o acesso às lojas continuam necessários; o proporcional mantém sua própria permissão adicional. O financeiro conserva a concessão inicial uma única vez. O administrador pode retirar a opção do grupo e conceder uma exceção individual. Reaplicar a fase não restaura uma concessão retirada.
+8. Antes de gerar pagamento, confira os pedidos selecionados e os dados pedidos pelo diálogo Pagar comissões. A geração de conta a pagar não comprova a transferência ao representante; a baixa ocorre no financeiro.
 
 Cuidados:
 
@@ -525,17 +526,18 @@ Administre os acessos e acompanhe as cópias de segurança.
 5. Liberações comerciais permitem configurar separadamente venda acima do limite, títulos atrasados, ausência de limite, desconto acima do máximo, margem insuficiente, falta de estoque e aprovação automática de orçamento sem bloqueios. Os avisos permanecem no pedido. As quatro primeiras opções não liberam um cliente bloqueado ou cadastro pendente. A instalação preserva o comportamento anterior para cadastros antigos sem limite; desmarque Vender sem limite cadastrado para exigir aprovação nesses casos.
 6. No Cadastro unificado, representantes com liberação específica usam Revisar cliente para alterar dados, rota, limite, representante ou liberar cadastro pendente. Cada ação exige sua própria permissão e os dados obrigatórios continuam sendo validados. Transferir a carteira pode retirar o acesso do representante anterior. Não é necessário conceder acesso administrativo completo.
 7. Em Regras gerais por loja, escolha uma loja e configure os parâmetros já existentes de crédito, atraso, descontos, margens, comissão, estoque mínimo e exigências fiscais. Esses parâmetros definem o padrão comercial da loja; as dispensas do grupo ou usuário tratam somente os critérios explicitamente liberados. Requisitos de integridade, acesso à loja, etapas financeiras e fiscais não são dispensados por essas opções.
-8. O parâmetro Notificar estoque abaixo do mínimo permite ativar ou desativar o alerta dessa loja. Após a fase390, consultar vendas de outros representantes também amplia o Relatório de Vendas e seus filtros nas lojas autorizadas; a permissão de acessar o relatório continua necessária. Alterações nas permissões efetivas fazem as consultas serem recarregadas pela atualização compartilhada, sem precisar sair da tela.
-9. Em Auditoria, consulte os cartões de criação, alteração, exclusão e outras operações. Cada evento informa responsável e horário. Os contadores resumem somente a página exibida. Use Ver detalhes para comparar os valores anteriores e novos; cadastros novos mostram os valores cadastrados, e exclusões mostram os valores anteriores. Apenas os campos realmente diferentes entram na comparação. Localizar campo ajuda a encontrar valores, cliente, loja e outras informações.
-10. Em Histórico de um registro, escolha Pedido, Cliente, Contas a receber ou Contas a pagar. Informe o número exato do pedido, o código do cliente no cadastro unificado ou o documento financeiro e clique Consultar registro. Para uma parcela específica, informe documento/parcela, como SN10/1; sem a parcela, são consultados todos os títulos daquele documento. Limpar registro retorna à auditoria geral. A consulta exige a fase384 e mantém os filtros de módulo, tipo, texto e período aplicados abaixo.
-11. A trilha reúne os eventos disponíveis do registro e dos vínculos identificados, incluindo itens, títulos, boletos e recebimentos. Registros excluídos continuam pesquisáveis quando o identificador comercial e os vínculos estiverem preservados na auditoria. A busca não recria operações que nunca foram auditadas nem eventos removidos pela retenção do histórico. As permissões existentes continuam sendo aplicadas no servidor.
-12. Os nomes de lojas, clientes, produtos e demais vínculos são consultados somente ao abrir o evento, usando as permissões existentes. Esses nomes refletem o cadastro atual; os valores históricos e códigos originais continuam preservados em Dados técnicos. Um vínculo excluído, indisponível ou sem acesso não tem seu nome inventado.
-13. Para pesquisar em todo o histórico, aplique db/fase382_auditoria_consulta.sql. A consulta é somente leitura e conserva as políticas de acesso. Busque pelo responsável ou pelo conteúdo gravado no evento (nomes, documentos e códigos); a busca não procura por todos os nomes atuais dos vínculos. Os filtros de módulo, tipo e data são executados no banco, com 50 eventos por página. Sem essa fase, a visualização e os filtros de módulo, tipo e data continuam disponíveis, mas a busca textual fica pendente. Imprimir página imprime os eventos da página atual.
-14. Em Manutenção do sistema → Backup dos dados, o administrador pode solicitar uma cópia e acompanhar o histórico.
-15. Aguarde o resultado Cópia externa verificada. Aguardando executor indica apenas uma solicitação na fila. Novas tabelas entram automaticamente na próxima cópia completa. A recuperação alcança os dados da última cópia concluída; lançamentos posteriores exigem outra cópia ou recuperação contínua do provedor.
-16. Em uma cópia concluída com download disponível, use Restaurar para conferência e confirme. O executor consulta a fila a cada hora, importa o pacote completo em banco separado, compara registros e descarta o ambiente. Veja o resultado em Ver conferências. A rotina exige a fase378 aplicada. Não substitui a produção nem valida login, chaves do provedor e integrações externas; a entrada em uso depende do responsável técnico.
-17. Consulte o número da versão no menu e informe-o ao pedir suporte.
-18. Em Manutenção do sistema, consulte Diagnóstico de integridade para conferir estoque por loja, reservas, preços e vínculos financeiros. O diagnóstico respeita as lojas autorizadas.
+8. Após a fase392, Intervalo padrão entre parcelas (dias) é configurado em Regras gerais por loja, de 0 a 3650 dias. Novos lançamentos manuais usam a sugestão da loja; um intervalo digitado manualmente prevalece. Novas formas de pagamento também recebem essa sugestão quando uma loja está selecionada. Na ausência de intervalo explícito ou condição definida, o servidor usa o padrão da loja, com 30 dias como referência global. Pedidos sem forma seguem esse intervalo entre parcelas, contado da aprovação. O primeiro vencimento informado e os títulos já emitidos são preservados.
+9. O parâmetro Notificar estoque abaixo do mínimo permite ativar ou desativar o alerta dessa loja. Após a fase390, consultar vendas de outros representantes também amplia o Relatório de Vendas e seus filtros nas lojas autorizadas; a permissão de acessar o relatório continua necessária. Alterações nas permissões efetivas fazem as consultas serem recarregadas pela atualização compartilhada, sem precisar sair da tela.
+10. Em Auditoria, consulte os cartões de criação, alteração, exclusão e outras operações. Cada evento informa responsável e horário. Os contadores resumem somente a página exibida. Use Ver detalhes para comparar os valores anteriores e novos; cadastros novos mostram os valores cadastrados, e exclusões mostram os valores anteriores. Apenas os campos realmente diferentes entram na comparação. Localizar campo ajuda a encontrar valores, cliente, loja e outras informações.
+11. Em Histórico de um registro, escolha Pedido, Cliente, Contas a receber ou Contas a pagar. Informe o número exato do pedido, o código do cliente no cadastro unificado ou o documento financeiro e clique Consultar registro. Para uma parcela específica, informe documento/parcela, como SN10/1; sem a parcela, são consultados todos os títulos daquele documento. Limpar registro retorna à auditoria geral. A consulta exige a fase384 e mantém os filtros de módulo, tipo, texto e período aplicados abaixo.
+12. A trilha reúne os eventos disponíveis do registro e dos vínculos identificados, incluindo itens, títulos, boletos e recebimentos. Registros excluídos continuam pesquisáveis quando o identificador comercial e os vínculos estiverem preservados na auditoria. A busca não recria operações que nunca foram auditadas nem eventos removidos pela retenção do histórico. As permissões existentes continuam sendo aplicadas no servidor.
+13. Os nomes de lojas, clientes, produtos e demais vínculos são consultados somente ao abrir o evento, usando as permissões existentes. Esses nomes refletem o cadastro atual; os valores históricos e códigos originais continuam preservados em Dados técnicos. Um vínculo excluído, indisponível ou sem acesso não tem seu nome inventado.
+14. Para pesquisar em todo o histórico, aplique db/fase382_auditoria_consulta.sql. A consulta é somente leitura e conserva as políticas de acesso. Busque pelo responsável ou pelo conteúdo gravado no evento (nomes, documentos e códigos); a busca não procura por todos os nomes atuais dos vínculos. Os filtros de módulo, tipo e data são executados no banco, com 50 eventos por página. Sem essa fase, a visualização e os filtros de módulo, tipo e data continuam disponíveis, mas a busca textual fica pendente. Imprimir página imprime os eventos da página atual.
+15. Em Manutenção do sistema → Backup dos dados, o administrador pode solicitar uma cópia e acompanhar o histórico.
+16. Aguarde o resultado Cópia externa verificada. Aguardando executor indica apenas uma solicitação na fila. Novas tabelas entram automaticamente na próxima cópia completa. A recuperação alcança os dados da última cópia concluída; lançamentos posteriores exigem outra cópia ou recuperação contínua do provedor.
+17. Em uma cópia concluída com download disponível, use Restaurar para conferência e confirme. O executor consulta a fila a cada hora, importa o pacote completo em banco separado, compara registros e descarta o ambiente. Veja o resultado em Ver conferências. A rotina exige a fase378 aplicada. Não substitui a produção nem valida login, chaves do provedor e integrações externas; a entrada em uso depende do responsável técnico.
+18. Consulte o número da versão no menu e informe-o ao pedir suporte.
+19. Em Manutenção do sistema, consulte Diagnóstico de integridade para conferir estoque por loja, reservas, preços e vínculos financeiros. O diagnóstico respeita as lojas autorizadas.
 
 Cuidados:
 
@@ -619,6 +621,15 @@ Cuidados:
 ## Histórico de versões
 
 Notas preservadas desde a primeira versão numerada. Consulte as instruções atuais para operar o sistema.
+
+### v1.72.0 · 2026-12-02 · Permissão efetiva de pagamento de comissões e prazo padrão por loja
+
+Motivo da atualização: Tornar funcionais uma permissão antiga de comissão e o parâmetro de intervalo entre parcelas, com precedência por grupo/usuário e preservação dos títulos existentes.
+
+- A fase391 ativa Pagar e estornar comissões na geração e cancelamento de lotes, agendamentos proporcionais, registros e títulos vinculados. Mantém papel financeiro, lojas e permissões financeiras; o financeiro conserva a concessão inicial uma única vez.
+- Corrige o agregado de UUID no centro do lote e protege o estorno por loja, conta vinculada e baixa financeira. Revogação e exceções individuais são aplicadas no servidor.
+- A fase392 aplica o intervalo padrão por loja na sugestão de novos lançamentos e condições de pagamento e nos cálculos sem prazo explícito. Intervalos informados e formas existentes prevalecem; títulos emitidos são preservados.
+- Instalador único com diagnóstico ao final; testes de banco descartável e navegador local sem movimentação financeira real. Requer instalação SQL para ativar os controles no banco publicado.
 
 ### v1.71.1 · 2026-12-02 · Conferência das configurações e correção do alcance dos relatórios
 

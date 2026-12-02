@@ -173,6 +173,7 @@ const rows = {
 };
 module.exports = { uid, center, id, rows, pedido };
 module.exports.rpcs = {
+  prazo_padrao_loja_392: 30,
   agenda_clientes_228: {
     rows: [
       {

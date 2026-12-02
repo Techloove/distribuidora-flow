@@ -18,6 +18,7 @@ import { useSupabase } from "@/lib/supabase-provider";
 
 type Parametro = { chave: string; valor: string | null; descricao: string | null };
 const campos: Record<string, { label: string; tipo: "boolean" | "number" | "comissao" }> = {
+  prazo_padrao_dias: { label: "Intervalo padrão entre parcelas (dias)", tipo: "number" },
   alerta_estoque_minimo: { label: "Notificar estoque abaixo do mínimo", tipo: "boolean" },
   estoque_media_dias: {
     label: "Estoque mínimo: período da média de vendas (dias)",
@@ -187,6 +188,7 @@ function RegrasLoja({ loja, editar }: { loja: string; editar: boolean }) {
     onSuccess: () => {
       toast.success("Regras desta loja salvas.");
       void qc.invalidateQueries({ queryKey: ["loja-parametros"] });
+      void qc.invalidateQueries({ queryKey: ["prazo-padrao-loja-392"] });
       void qc.invalidateQueries({ queryKey: ["intermediacao-ativa"] });
       void qc.invalidateQueries({ queryKey: ["validar_pedido"] });
       for (const chave of [
@@ -235,7 +237,7 @@ function RegrasLoja({ loja, editar }: { loja: string; editar: boolean }) {
                     {...props}
                     type="number"
                     min={p.chave.startsWith("estoque_") ? "1" : "0"}
-                    max={p.chave.startsWith("estoque_") ? "3650" : undefined}
+                    max={p.chave.includes("dias") ? "3650" : undefined}
                     step={p.chave.includes("dias") ? "1" : "0.01"}
                   />
                 ) : (
@@ -259,8 +261,9 @@ function RegrasLoja({ loja, editar }: { loja: string; editar: boolean }) {
       </div>
       <p className="text-xs text-muted-foreground">
         As regras valem nas próximas validações e apurações. Comissões pagas são preservadas. Os
-        prazos das parcelas seguem a forma de pagamento do pedido. Produtos, preços, campanhas e
-        faixas de desconto são configurados individualmente por loja.
+        prazos explícitos das formas de pagamento são preservados. O intervalo padrão é uma sugestão
+        para novos lançamentos e novas condições; não altera títulos existentes. Produtos, preços,
+        campanhas e faixas de desconto são configurados individualmente por loja.
       </p>
       {!editar && (
         <p className="text-sm text-muted-foreground">

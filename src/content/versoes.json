@@ -1,5 +1,17 @@
 [
   {
+    "versao": "1.72.0",
+    "data": "2026-12-02",
+    "titulo": "Permissão efetiva de pagamento de comissões e prazo padrão por loja",
+    "motivo": "Tornar funcionais uma permissão antiga de comissão e o parâmetro de intervalo entre parcelas, com precedência por grupo/usuário e preservação dos títulos existentes.",
+    "novidades": [
+      "A fase391 ativa Pagar e estornar comissões na geração e cancelamento de lotes, agendamentos proporcionais, registros e títulos vinculados. Mantém papel financeiro, lojas e permissões financeiras; o financeiro conserva a concessão inicial uma única vez.",
+      "Corrige o agregado de UUID no centro do lote e protege o estorno por loja, conta vinculada e baixa financeira. Revogação e exceções individuais são aplicadas no servidor.",
+      "A fase392 aplica o intervalo padrão por loja na sugestão de novos lançamentos e condições de pagamento e nos cálculos sem prazo explícito. Intervalos informados e formas existentes prevalecem; títulos emitidos são preservados.",
+      "Instalador único com diagnóstico ao final; testes de banco descartável e navegador local sem movimentação financeira real. Requer instalação SQL para ativar os controles no banco publicado."
+    ]
+  },
+  {
     "versao": "1.71.1",
     "data": "2026-12-02",
     "titulo": "Conferência das configurações e correção do alcance dos relatórios",

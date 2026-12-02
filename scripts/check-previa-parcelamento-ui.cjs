@@ -75,6 +75,7 @@ if (!["localhost", "127.0.0.1"].includes(new URL(base).hostname))
             },
           ];
         if (nome === "fornecedores" && !receber) body = [parceiro];
+        if (nome === "prazo_padrao_loja_392") body = 15;
         if (nome === tabela || nome === (receber ? "contas_receber" : "contas_pagar"))
           body = titulos;
         if (nome === "criar_receita" || nome === "criar_despesa") {
@@ -135,6 +136,9 @@ if (!["localhost", "127.0.0.1"].includes(new URL(base).hostname))
         await dlg.locator("summary").filter({ hasText: "Parcelamento" }).click();
         await dlg.getByLabel("Dividir em parcelas").check();
         await dlg.locator("#titulo-parcelas").fill("4");
+        await page.waitForFunction(
+          () => document.querySelector("#titulo-intervalo")?.value === "15",
+        );
         await dlg.locator("#titulo-intervalo").fill("7");
         return dlg;
       };

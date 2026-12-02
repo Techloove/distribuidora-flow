@@ -1,3 +1,4 @@
+import { usePrazoPadraoLoja } from "@/lib/prazo-padrao-loja";
 import { SearchSelect } from "@/components/ui/search-select";
 import { useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -55,11 +56,15 @@ export function NovoTituloDialog({
     parcelas: "1",
     intervalo: "30",
   });
+  const prazo = usePrazoPadraoLoja(form.loja);
+  const [intervaloManual, setIntervaloManual] = useState(false);
+  const intervaloSugerido = intervaloManual ? form.intervalo : String(prazo.data ?? 30);
   const enviando = useRef(false);
   const [paginaPrevia, setPaginaPrevia] = useState(0);
   const [parcelar, setParcelar] = useState(false),
     [erro, setErro] = useState("");
   const set = (key: keyof typeof form, v: string) => {
+    if (key === "intervalo") setIntervaloManual(true);
     setPaginaPrevia(0);
     setForm((s) => ({ ...s, [key]: v, ...(key === "categoria" ? { subcategoria: "" } : {}) }));
     setErro("");
@@ -84,7 +89,11 @@ export function NovoTituloDialog({
     subs = subcategoriasTitulo(categorias.data ?? [], form.categoria);
   const valor = valorTitulo(form.valor),
     quantidade = parcelar ? Number(form.parcelas) : 1,
-    intervalo = parcelar ? Number(form.intervalo) : 30;
+    intervalo = parcelar
+      ? intervaloManual && !form.intervalo.trim()
+        ? NaN
+        : Number(intervaloSugerido)
+      : 30;
   const previa = previsaoTitulo(valor, quantidade, form.vencimento, intervalo);
   const parcelasVisiveis = previa
     ? parcelasPrevistasTitulo(previa, form.documento, intervalo, paginaPrevia * 12)
@@ -98,6 +107,8 @@ export function NovoTituloDialog({
       if (!form.documento.trim()) throw Error("Informe o número do documento.");
       if (!Number.isFinite(valor) || valor <= 0)
         throw Error("Informe um valor válido, como 1.234,56.");
+      if (parcelar && !intervaloManual && (prazo.isPending || prazo.isError))
+        throw Error("Aguarde o prazo da loja ou preencha o intervalo manualmente.");
       if (!previa)
         throw Error(
           "Confira o vencimento, o número de parcelas e o intervalo. Todas as parcelas devem ter valor positivo.",
@@ -395,9 +406,15 @@ export function NovoTituloDialog({
                           type="number"
                           min="1"
                           step="1"
-                          value={form.intervalo}
+                          value={intervaloSugerido}
                           onChange={(e) => set("intervalo", e.target.value)}
                         />
+                        {prazo.isError && !intervaloManual && (
+                          <p role="alert" className="text-xs text-destructive">
+                            Não foi possível consultar o prazo da loja. Informe o intervalo
+                            manualmente.
+                          </p>
+                        )}
                       </div>
                     </div>
                   )}
