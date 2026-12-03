@@ -115,3 +115,11 @@ test("resolve só referências permitidas do evento e deduplica IDs nas duas ver
   ).toBe("197 · Cliente Exemplo");
   expect(nomeReferenciaAuditoria("pedidos", { numero: 188 })).toBe("Pedido 188");
 });
+
+test("arredondamento Sicredi mostra ação e ajuste monetário legíveis", () => {
+  expect(acaoAuditoria("arredondamento_liquidacao_394")).toBe(
+    "Arredondamento na liquidação Sicredi",
+  );
+  expect(rotuloAuditoria("ajuste_acrescimo")).toBe("Acréscimo de arredondamento");
+  expect(textoValorAuditoria(0.01, "ajuste_acrescimo")).toMatch(/0,01/);
+});

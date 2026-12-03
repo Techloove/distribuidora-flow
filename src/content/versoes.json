@@ -1,5 +1,16 @@
 [
   {
+    "versao": "1.74.1",
+    "data": "2026-12-03",
+    "titulo": "Sicredi: conciliação auditada do arredondamento de um centavo",
+    "motivo": "Conciliar a diferença positiva de um centavo nos encargos do Sicredi sem alterar valores bancários originais nem misturar ciclos do pedido.",
+    "novidades": [
+      "Após instalar a fase394, a liquidação Sicredi aceita somente diferença positiva de R$ 0,01 quando há juros ou multa, registrando o centavo em acréscimo e na auditoria.",
+      "Preserva o valor recebido, os juros e a multa retornados pelo banco, os vínculos por título e boleto e a idempotência. Diferenças maiores, negativas ou sem encargos continuam bloqueadas.",
+      "A instalação não baixa títulos. Consulte novamente o boleto após aplicar o SQL; a consulta automática também utiliza a regra corrigida."
+    ]
+  },
+  {
     "versao": "1.74.0",
     "data": "2026-12-03",
     "titulo": "Boletos: situação Em Cartório e conferência de valores Sicredi sem baixa",

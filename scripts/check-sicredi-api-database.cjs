@@ -135,6 +135,24 @@ select set_config('request.jwt.claim.role','service_role',false);`);
     assert.equal((await db.query("select count(*) n from movimentos_financeiros")).rows[0].n, 0);
     await db.exec(readSql("fase249_correcao_conta_recebimento.sql"));
     await db.exec(readSql("fase249_correcao_conta_recebimento.sql"));
+    // Preserva os patches de conta da emissão e de título cancelado, usados em produção.
+    await db.exec(
+      "alter table boletos add column conta_cobranca_id uuid, add column ajuste_pedido_motivo_285 text, add column pagamento_apos_ajuste_285 boolean",
+    );
+    const byCenter = readSql("fase237_cobranca_por_centro.sql");
+    await db.exec(
+      byCenter.slice(
+        byCenter.indexOf("do $$ declare d text; alvo text:='conta:="),
+        byCenter.indexOf("-- Não gera novos ciclos"),
+      ),
+    );
+    const cancelledPatch = readSql("fase285_cancelamento_devolucao_pedidos.sql");
+    const cancelledStart = cancelledPatch.indexOf("do $$ declare d text; alvo text:='saldo:=round");
+    await db.exec(
+      cancelledPatch.slice(cancelledStart, cancelledPatch.indexOf("notify pgrst", cancelledStart)),
+    );
+    await db.exec(readSql("fase394_sicredi_arredondamento_liquidacao.sql"));
+    await db.exec(readSql("fase394_sicredi_arredondamento_liquidacao.sql"));
     await liquidar(b, paid);
     let cr = await row("contas_receber", "id", id(31));
     assert.equal(Number(cr.valor_pago), 107);
@@ -204,6 +222,154 @@ select set_config('request.jwt.claim.role','service_role',false);`);
     await link("262000038");
     assert.equal((await row("boletos", "id", recovered.id)).nosso_numero, "262000038");
     await assert.rejects(link("262000039"), /Nao substitua/);
+    // Cenário confirmado: 1358,93 + 15,84 + 27,17 = 1401,94; recebido 1401,95.
+    const centTitle = await title(50);
+    await db.query("update contas_receber set valor=1358.93,pedido_id=$1 where id=$2", [
+      id(43),
+      centTitle,
+    ]);
+    const centBoleto = await prepare(centTitle);
+    await register(centBoleto, id(1), "600000791");
+    const bankCent = {
+      data: "2026-12-02",
+      valor: 1401.95,
+      juros: 15.84,
+      multa: 27.17,
+      desconto: 0,
+      abatimento: 0,
+    };
+    // O título integral cancelado pertence ao mesmo pedido e não participa da baixa da parcela.
+    const oldTitle = await title(55);
+    await db.query("update contas_receber set valor=4076.80,pedido_id=$1 where id=$2", [
+      id(43),
+      oldTitle,
+    ]);
+    const oldBill = await prepare(oldTitle);
+    await register(oldBill, id(1), "262000055");
+    await db.query("update contas_receber set status='cancelado' where id=$1", [oldTitle]);
+    await db.query("update boletos set status='baixado' where id=$1", [oldBill.id]);
+    await liquidar(centBoleto, bankCent);
+    cr = await row("contas_receber", "id", centTitle);
+    assert.equal(cr.status, "pago");
+    assert.equal(Number(cr.valor), 1358.93);
+    assert.equal(Number(cr.valor_pago), 1401.95);
+    assert.equal(Number(cr.juros), 15.84);
+    assert.equal(Number(cr.multa), 27.17);
+    assert.equal(Number(cr.acrescimo), 0.01);
+    assert.equal((await row("contas_receber", "id", oldTitle)).status, "cancelado");
+    assert.equal(Number((await row("contas_receber", "id", oldTitle)).valor_pago), 0);
+    assert.equal((await row("boletos", "id", oldBill.id)).status, "baixado");
+    const savedCent = await row("boletos", "id", centBoleto.id);
+    assert.deepEqual(savedCent.sicredi_liquidacao_api, bankCent);
+    assert.equal(Number(savedCent.valor_liquidado), 1401.95);
+    const adjustment = await db.query(
+      "select detalhe from auditoria where registro_id=$1 and acao='arredondamento_liquidacao_394'",
+      [centBoleto.id],
+    );
+    assert.equal(adjustment.rows.length, 1);
+    assert.equal(adjustment.rows[0].detalhe.ajuste_acrescimo, 0.01);
+    await liquidar(centBoleto, bankCent);
+    assert.equal(Number((await row("contas_receber", "id", centTitle)).acrescimo), 0.01);
+    assert.equal(
+      (
+        await db.query("select count(*) n from movimentos_financeiros where conta_receber_id=$1", [
+          centTitle,
+        ])
+      ).rows[0].n,
+      1,
+    );
+    assert.equal(
+      (
+        await db.query(
+          "select count(*) n from auditoria where registro_id=$1 and acao='arredondamento_liquidacao_394'",
+          [centBoleto.id],
+        )
+      ).rows[0].n,
+      1,
+    );
+    // Sem encargos, diferença negativa, acima de um centavo e saldo alterado seguem bloqueados.
+    for (const [n, delta, juros] of [
+      [51, 0.01, 0],
+      [52, -0.01, 5],
+      [53, 0.02, 5],
+    ]) {
+      const t = await title(n),
+        bill = await prepare(t);
+      await register(bill, id(1), "2620000" + String(n));
+      await assert.rejects(
+        liquidar(bill, { ...paid, valor: 100 + juros + delta, juros, multa: 0 }),
+        /parcial/,
+      );
+      assert.equal((await row("contas_receber", "id", t)).status, "aberto");
+      assert.equal(Number((await row("contas_receber", "id", t)).acrescimo), 0);
+      assert.equal(
+        (
+          await db.query(
+            "select count(*) n from movimentos_financeiros where conta_receber_id=$1",
+            [t],
+          )
+        ).rows[0].n,
+        0,
+      );
+    }
+    const changedCent = await prepare(await title(54));
+    await register(changedCent, id(1), "262000054");
+    await db.query("update contas_receber set valor_pago=1 where id=$1", [
+      changedCent.conta_receber_id,
+    ]);
+    await assert.rejects(
+      liquidar(changedCent, { ...paid, valor: 107.01 }),
+      /Saldo do titulo mudou/,
+    );
+    assert.equal(
+      Number((await row("contas_receber", "id", changedCent.conta_receber_id)).acrescimo),
+      0,
+    );
+    // Falha posterior à gravação do ajuste reverte tudo na mesma transação.
+    const failedCent = await prepare(await title(56));
+    await register(failedCent, id(1), "262000056");
+    await db.exec("update contas_financeiras set ativo=false");
+    await assert.rejects(liquidar(failedCent, { ...paid, valor: 107.01 }), /inativa/);
+    await db.exec("update contas_financeiras set ativo=true");
+    assert.equal(
+      Number((await row("contas_receber", "id", failedCent.conta_receber_id)).acrescimo),
+      0,
+    );
+    assert.equal(
+      (
+        await db.query(
+          "select count(*) n from auditoria where registro_id=$1 and acao='arredondamento_liquidacao_394'",
+          [failedCent.id],
+        )
+      ).rows[0].n,
+      0,
+    );
+    const canceledCent = await prepare(await title(57));
+    await register(canceledCent, id(1), "262000057");
+    await db.query("update contas_receber set status='cancelado' where id=$1", [
+      canceledCent.conta_receber_id,
+    ]);
+    await db.query("update boletos set ajuste_pedido_motivo_285='Ajuste de pedido' where id=$1", [
+      canceledCent.id,
+    ]);
+    await liquidar(canceledCent, { ...paid, valor: 107.01 });
+    assert.equal(
+      (await row("contas_receber", "id", canceledCent.conta_receber_id)).status,
+      "cancelado",
+    );
+    assert.equal(
+      Number((await row("contas_receber", "id", canceledCent.conta_receber_id)).acrescimo),
+      0,
+    );
+    assert.equal((await row("boletos", "id", canceledCent.id)).pagamento_apos_ajuste_285, true);
+    assert.equal(
+      (
+        await db.query("select count(*) n from movimentos_financeiros where conta_receber_id=$1", [
+          canceledCent.conta_receber_id,
+        ])
+      ).rows[0].n,
+      0,
+    );
     const hash = "a".repeat(64),
       claim = async () =>
         (await db.query("select sicredi_token_reservar_224($1) value", [hash])).rows[0].value;

@@ -63,6 +63,7 @@ select set_config('request.jwt.claim.role','service_role',false);`);
     await db.exec("alter table contas_financeiras add column conta text");
     await db.exec(readSql("fase249_correcao_conta_recebimento.sql"));
     await db.exec(readSql("fase249_correcao_conta_recebimento.sql"));
+    await db.exec(readSql("fase394_sicredi_arredondamento_liquidacao.sql"));
     const row = async (table, key, value) =>
       (
         await db.query(
@@ -181,6 +182,53 @@ select set_config('request.jwt.claim.role','service_role',false);`);
     assert.equal(
       (await db.query("select count(*)::int n from movimentos_financeiros")).rows[0].n,
       2,
+    );
+    // O agendamento usa a mesma regra de arredondamento, sem duplicar o recebimento.
+    const tc = await title(60);
+    await db.query("update contas_receber set valor=1358.93 where id=$1", [tc]);
+    const bc = await prepare(tc);
+    await db.query("update boletos set status='registrado',nosso_numero='600000791' where id=$1", [
+      bc.id,
+    ]);
+    await db.exec("update sicredi_auto_config_247 set bloqueado_ate=null");
+    const rc = (await db.query("select sicredi_auto_reservar_247($1) r", [segredo])).rows[0].r;
+    assert(rc.itens.some((item) => item.id === bc.id || item.boleto_id === bc.id));
+    const dc = {
+      data: "2026-12-02",
+      valor: 1401.95,
+      juros: 15.84,
+      multa: 27.17,
+      desconto: 0,
+      abatimento: 0,
+    };
+    assert.equal(
+      (
+        await db.query("select sicredi_auto_finalizar_247($1,$2,'liquidado',$3) r", [
+          rc.lease,
+          bc.id,
+          JSON.stringify(dc),
+        ])
+      ).rows[0].r,
+      "liquidado",
+    );
+    assert.equal((await row("contas_receber", "id", tc)).status, "pago");
+    assert.equal(Number((await row("contas_receber", "id", tc)).acrescimo), 0.01);
+    await assert.rejects(
+      db.query("select sicredi_auto_finalizar_247($1,$2,'liquidado',$3)", [
+        rc.lease,
+        bc.id,
+        JSON.stringify(dc),
+      ]),
+      /expirada/,
+    );
+    assert.equal(
+      (
+        await db.query(
+          "select count(*)::int n from movimentos_financeiros where conta_receber_id=$1",
+          [tc],
+        )
+      ).rows[0].n,
+      1,
     );
     await db.exec(migration247);
     assert.equal((await db.query("select count(*)::int n from cron.job")).rows[0].n, 1);

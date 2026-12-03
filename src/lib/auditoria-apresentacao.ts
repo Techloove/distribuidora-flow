@@ -52,6 +52,10 @@ export const MODULOS_AUDITORIA: Record<string, string> = {
   contas_financeiras: "Contas financeiras",
 };
 const CAMPOS: Record<string, string> = {
+  ajuste_acrescimo: "Acréscimo de arredondamento",
+  total_calculado: "Total calculado com os encargos",
+  valor_nominal: "Valor nominal",
+  valor_recebido: "Valor recebido no banco",
   comissoes_somente_admin: "Comissões somente por administradores",
   id: "Código interno",
   centro_id: "Loja",
@@ -229,6 +233,7 @@ export function acaoAuditoria(acao: string) {
       exclusao: "Registro excluído",
     }[tipo];
   const conhecidas: Record<string, string> = {
+    arredondamento_liquidacao: "Arredondamento na liquidação Sicredi",
     alterar_restricao_comissoes: "Restrição administrativa de comissões alterada",
     acesso_sessao: "Acesso ao sistema",
     confirmar_pedido: "Pedido confirmado",
@@ -325,7 +330,7 @@ export function textoValorAuditoria(valor: unknown, campo: string): string {
   if (
     numero &&
     !/(percentual|percent|_kg|_dias|_id)$/.test(campo) &&
-    /^(valor($|_)|preco($|_)|custo($|_)|total($|_)|saldo$|frete_valor$|desconto_valor$|limite_credito$|juros$|multa$|acrescimo$|desconto$|ultimo_custo$)/.test(
+    /^(valor($|_)|preco($|_)|custo($|_)|total($|_)|saldo$|frete_valor$|desconto_valor$|limite_credito$|juros$|multa$|acrescimo$|ajuste_acrescimo$|desconto$|ultimo_custo$)/.test(
       campo,
     )
   )
