@@ -1,5 +1,16 @@
 [
   {
+    "versao": "1.75.0",
+    "data": "2026-12-03",
+    "titulo": "Cartório: data de referência pelas custas e aviso em Contas a Receber",
+    "motivo": "Mostrar a data de lançamento das custas como referência de cartório e manter o aviso do boleto vinculado também em Contas a Receber.",
+    "novidades": [
+      "Em Boletos, Em Cartório passa a mostrar a data mais recente das custas identificadas, com o rótulo Data das custas. A referência não altera nem confirma a data efetiva de entrada no cartório.",
+      "Em Contas a Receber, títulos em aberto, vencidos ou parciais mostram Em Cartório quando o boleto vinculado confirma a situação. Títulos pagos e cancelados não mantêm o aviso.",
+      "O Sicredi reutiliza as custas já importadas. No Sicoob, a fase396 preserva a descrição bancária nas próximas consultas de extrato e em reconsultas idênticas, sem gerar lançamentos financeiros."
+    ]
+  },
+  {
     "versao": "1.74.2",
     "data": "2026-12-03",
     "titulo": "Sicoob: paridade no arredondamento auditado da liquidação LIQUI",

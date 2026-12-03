@@ -1,3 +1,4 @@
+import { apresentacaoBoleto } from "@/lib/boleto-apresentacao";
 import { documentoParcelaTitulo } from "@/lib/lancamento-titulo";
 import { indexarPrimeiro } from "@/lib/indices-listas";
 import { EditarTituloDialog } from "./editar-titulo-dialog";
@@ -699,6 +700,15 @@ export function TitulosPage({
                     className="whitespace-nowrap [&_span]:whitespace-nowrap"
                   >
                     <StatusBadge value={r["status_efetivo"] ?? r["status"]} />
+                    {isReceber &&
+                      ["aberto", "vencido", "parcial"].includes(
+                        String(r["status_efetivo"] ?? r["status"]),
+                      ) &&
+                      apresentacaoBoleto(boletoPorConta.get(String(r["id"])) ?? {}).emCartorio && (
+                        <span className="mt-1 block w-fit rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">
+                          Em Cartório
+                        </span>
+                      )}
                   </TableCell>
                   {isReceber ? (
                     <TableCell data-label="Boleto" className="min-w-28 whitespace-nowrap">

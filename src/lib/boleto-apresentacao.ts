@@ -50,6 +50,35 @@ function evento(r: Row, tipo = String(r["tipo"] ?? "")): EventoBoleto {
     esperado,
   };
 }
+type Custas = { dia: string; descricao: string; valor: number };
+type TarifasApresentacao = { sicredi?: Custas[]; sicoob?: Row[] };
+function dataCustasCartorio(itens: Custas[], emissao: unknown) {
+  const inicio = dataBoleto(emissao);
+  return (
+    itens
+      .filter((item) => {
+        const descricao = item.descricao
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toUpperCase()
+          .trim();
+        const dia = dataBoleto(item.dia);
+        return (
+          dia &&
+          (!inicio || dia >= inicio) &&
+          Number.isFinite(item.valor) &&
+          item.valor > 0 &&
+          !/\b(ESTORNO|ESTORNAD[OA]|DEVOLUCAO|SUSTACAO|CANCELAMENTO)\b/.test(descricao) &&
+          (descricao === "CUSTAS" ||
+            (/\b(CUSTAS?|EMOLUMENTOS?)\b/.test(descricao) &&
+              /\b(CARTORIO|PROTESTO)\b/.test(descricao)))
+        );
+      })
+      .map((item) => item.dia)
+      .sort()
+      .at(-1) ?? ""
+  );
+}
 function situacaoCartorio(valor: unknown) {
   if (typeof valor !== "string") return false;
   const estado = valor
@@ -71,9 +100,10 @@ function situacaoCartorio(valor: unknown) {
 }
 /** Adaptadores só interpretam o retorno de cada banco. Regras visuais e histórico são compartilhados. */
 const adaptadores = {
-  sicredi(b: Row) {
+  sicredi(b: Row, tarifas: TarifasApresentacao) {
     return {
       nome: "Sicredi",
+      dataCustasCartorio: dataCustasCartorio(tarifas.sicredi ?? [], b["data_emissao"]),
       emCartorio: situacaoCartorio(
         obj(b["retorno"])["situacao"] ?? obj(b["retorno"])["situacaoBoleto"],
       ),
@@ -94,10 +124,25 @@ const adaptadores = {
       ],
     };
   },
-  sicoob(b: Row) {
+  sicoob(b: Row, tarifas: TarifasApresentacao) {
     const eventos = lista(b["operacoes_sicoob"]).map((r) => evento(r));
     return {
       nome: "Sicoob",
+      dataCustasCartorio: dataCustasCartorio(
+        (tarifas.sicoob ?? [])
+          .filter(
+            (t) =>
+              !["estornado", "retorno_divergente", "movimento_divergente"].includes(
+                String(t["estado"]),
+              ),
+          )
+          .map((t) => ({
+            dia: String(t["data_lancamento"] ?? ""),
+            descricao: String(t["descricao_bancaria_396"] ?? ""),
+            valor: Number(t["valor"]),
+          })),
+        b["data_emissao"],
+      ),
       emCartorio: situacaoCartorio(
         obj(b["retorno"])["situacaoBoleto"] ?? obj(b["retorno"])["situacao"],
       ),
@@ -120,10 +165,11 @@ const adaptadores = {
     };
   },
 };
-export function apresentacaoBoleto(b: Row) {
+export function apresentacaoBoleto(b: Row, tarifas: TarifasApresentacao = {}) {
   const banco = String(b["banco"]);
-  const a = adaptadores[banco as keyof typeof adaptadores]?.(b) ?? {
+  const a = adaptadores[banco as keyof typeof adaptadores]?.(b, tarifas) ?? {
     nome: "Banco",
+    dataCustasCartorio: "",
     emCartorio: false,
     condicoes: {},
     eventos: [],
@@ -153,6 +199,10 @@ export function apresentacaoBoleto(b: Row) {
   return {
     ...a,
     emCartorio: a.emCartorio && ["registrado", "vencido"].includes(String(b["status"])),
+    dataCustasCartorio:
+      a.emCartorio && ["registrado", "vencido"].includes(String(b["status"]))
+        ? a.dataCustasCartorio
+        : "",
     eventos,
     descontos,
     unidadeDesconto,

@@ -326,16 +326,25 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
     refetchInterval: 60_000,
     queryFn: async () => {
       const rows: Row[] = [];
+      let incluirDescricao = true;
       for (let offset = 0; ; offset += 500) {
-        let query = client!
-          .from("sicoob_tarifas_financeiro_355")
-          .select(
-            "boleto_id,transaction_id,fonte_361,natureza_361,motivo_361,valor,data_lancamento,estado,movimento_id,conta_id,categoria_id,movimento:movimentos_financeiros(status,tipo,valor,conta_id,categoria_id,data)",
-          )
-          .order("boleto_id")
-          .order("transaction_id");
-        if (centro) query = query.eq("centro_id", centro);
-        const { data, error } = await query.range(offset, offset + 499);
+        const campos =
+          "boleto_id,transaction_id,fonte_361,natureza_361,motivo_361,valor,data_lancamento,estado,movimento_id,conta_id,categoria_id,movimento:movimentos_financeiros(status,tipo,valor,conta_id,categoria_id,data)";
+        const buscar = (descricao: boolean) => {
+          let query = client!
+            .from("sicoob_tarifas_financeiro_355")
+            .select(campos + (descricao ? ",descricao_bancaria_396" : ""))
+            .order("boleto_id")
+            .order("transaction_id");
+          if (centro) query = query.eq("centro_id", centro);
+          return query.range(offset, offset + 499).returns<Row[]>();
+        };
+        let { data, error } = await buscar(incluirDescricao);
+        // A listagem continua funcionando antes da instalação da fase396.
+        if (error && ["42703", "PGRST204"].includes(error.code)) {
+          incluirDescricao = false;
+          ({ data, error } = await buscar(false));
+        }
         if (error)
           throw new Error(
             "Contabilização Sicoob indisponível. Confira o acesso e a instalação da fase361.",
@@ -741,7 +750,10 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
                     const st = String(b["status"]);
                     const boletoCancelado = ["baixado", "cancelado"].includes(st);
                     const id = String(b["id"]);
-                    const apresentacao = apresentacaoBoleto(b);
+                    const apresentacao = apresentacaoBoleto(b, {
+                      sicredi: tarifasApi.data?.get(id)?.itens ?? [],
+                      sicoob: tarifasSicoob.data?.get(id) ?? [],
+                    });
                     const alteracoes = apresentacao.alteracoes;
                     const alteracao = alteracoes[0];
                     const valorAbatimento = apresentacao.abatimento;
@@ -990,6 +1002,14 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
                               {apresentacao.emCartorio && (
                                 <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">
                                   Em Cartório
+                                </span>
+                              )}
+                              {apresentacao.dataCustasCartorio && (
+                                <span
+                                  className="text-xs text-muted-foreground"
+                                  title="Data do lançamento das custas usada como referência; não é confirmação da data efetiva de entrada no cartório."
+                                >
+                                  {dataBr(apresentacao.dataCustasCartorio)} · Data das custas
                                 </span>
                               )}
                             </div>

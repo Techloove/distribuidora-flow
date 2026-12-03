@@ -171,3 +171,54 @@ for (const banco of ["sicredi", "sicoob"]) {
     ).toBe(false);
   });
 }
+
+for (const banco of ["sicredi", "sicoob"]) {
+  test(`${banco}: data das custas é referência e não cria situação de cartório`, () => {
+    const b = {
+      banco,
+      status: "registrado",
+      data_emissao: "2026-10-29",
+      retorno: { situacao: "EM CARTORIO", situacaoBoleto: "EM CARTORIO" },
+    };
+    const fonte = (descricao: string, dia = "2026-12-01", valor = 9.19) =>
+      banco === "sicredi"
+        ? { sicredi: [{ descricao, dia, valor }] }
+        : {
+            sicoob: [
+              { descricao_bancaria_396: descricao, data_lancamento: dia, valor, estado: "lancado" },
+            ],
+          };
+    expect(apresentacaoBoleto(b, fonte("Custas de Cartório")).dataCustasCartorio).toBe(
+      "2026-12-01",
+    );
+    expect(apresentacaoBoleto(b, fonte("CUSTAS")).dataCustasCartorio).toBe("2026-12-01");
+    for (const descricao of [
+      "TARIFA DE PROTESTO",
+      "TARIFA DE COBRANCA",
+      "ESTORNO CUSTAS CARTORIO",
+      "TARIFA SUSTACAO PROTESTO",
+    ])
+      expect(apresentacaoBoleto(b, fonte(descricao)).dataCustasCartorio).toBe("");
+    expect(apresentacaoBoleto(b, fonte("CUSTAS", "2026-02-30")).dataCustasCartorio).toBe("");
+    expect(apresentacaoBoleto(b, fonte("CUSTAS", "2026-10-28")).dataCustasCartorio).toBe("");
+    expect(apresentacaoBoleto(b, fonte("CUSTAS", "2026-12-01", 0)).dataCustasCartorio).toBe("");
+    expect(
+      apresentacaoBoleto(
+        { ...b, retorno: { situacao: "VENCIDO", situacaoBoleto: "VENCIDO" } },
+        fonte("CUSTAS"),
+      ).emCartorio,
+    ).toBe(false);
+    expect(
+      apresentacaoBoleto({ ...b, status: "liquidado" }, fonte("CUSTAS")).dataCustasCartorio,
+    ).toBe("");
+    const deOutroBanco =
+      banco === "sicredi"
+        ? {
+            sicoob: [
+              { descricao_bancaria_396: "CUSTAS", data_lancamento: "2026-12-01", valor: 9.19 },
+            ],
+          }
+        : { sicredi: [{ descricao: "CUSTAS", dia: "2026-12-01", valor: 9.19 }] };
+    expect(apresentacaoBoleto(b, deOutroBanco).dataCustasCartorio).toBe("");
+  });
+}

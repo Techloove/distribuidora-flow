@@ -12,6 +12,9 @@ module.exports = async ({ db, q, scalar, id, finalizar, fee, hoje }) => {
   await db.exec(sql);
   await db.exec(sql);
 
+  const descricaoSql = fs.readFileSync("db/fase396_sicoob_descricao_custas.sql", "utf8");
+  await db.exec(descricaoSql);
+  await db.exec(descricaoSql);
   const antes = Number(await scalar("select count(*) from movimentos_financeiros"));
   const processar = () => scalar("select sicoob_tarifas_liqui_processar_361()");
   const criar = async (n, changes = {}) => {
@@ -101,7 +104,7 @@ module.exports = async ({ db, q, scalar, id, finalizar, fee, hoje }) => {
   );
   for (const [i, descricao] of [
     "TARIFA ALTERAÇÃO VENCIMENTO",
-    "TARIFA ABATIMENTO",
+    "CUSTAS DE PROTESTO",
     "TARIFA BAIXA / CANCELAMENTO",
   ].entries()) {
     assert.equal(
@@ -110,6 +113,19 @@ module.exports = async ({ db, q, scalar, id, finalizar, fee, hoje }) => {
       1,
     );
   }
+  assert.equal(
+    await scalar(
+      "select descricao_bancaria_396 from sicoob_tarifas_financeiro_355 where transaction_id='outra-operacao-1'",
+    ),
+    "CUSTAS DE PROTESTO",
+  );
+  await finalizar([{ ...fee("outra-operacao-1", "300", 0.12), descricao: "CUSTAS DE PROTESTO" }]);
+  assert.equal(
+    await scalar(
+      "select descricao_bancaria_396 from sicoob_tarifas_financeiro_355 where transaction_id='outra-operacao-1'",
+    ),
+    "CUSTAS DE PROTESTO",
+  );
   // Também protege a ordem inversa: extrato primeiro, LIQUI depois.
   const dados301 = await criar(301);
   await q("update boletos set sicoob_recebimento_359=null where id=$1", [id(301)]);

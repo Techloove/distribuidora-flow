@@ -10,6 +10,16 @@ Object.assign(rows.boletos[0], {
   vencimento: "2026-01-01",
   retorno: { situacao: "EM CARTORIO" },
 });
+rows.sicredi_tarifas_api_280 = [
+  {
+    boleto_id: rows.boletos[0].id,
+    data_lancamento: "2026-12-01",
+    centro_id: center,
+    tarifa_total: 9.19,
+    debitos: [{ descricao: "CUSTAS", valor: 9.19 }],
+  },
+];
+rows.vw_titulos_receber[0].status_efetivo = "vencido";
 (async () => {
   const browser = await chromium.launch({
     executablePath: "/usr/bin/chromium",
@@ -123,6 +133,9 @@ Object.assign(rows.boletos[0], {
       await page.goto(base + "/boletos", { waitUntil: "networkidle" });
       const cell = page.locator('td[data-label="Situação"]').first();
       await cell.getByText("Em Cartório", { exact: true }).waitFor();
+      await cell.getByText("01/12/2026 · Data das custas", { exact: true }).waitFor();
+      await cell.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `/tmp/cartorio-data-${width}.png` });
       const vencido = await cell.getByText("Vencido", { exact: true }).boundingBox();
       const cartorio = await cell.getByText("Em Cartório", { exact: true }).boundingBox();
       assert(cartorio.y >= vencido.y + vencido.height - 1);
@@ -134,6 +147,26 @@ Object.assign(rows.boletos[0], {
       assert((await dialog.boundingBox()).width <= width);
       await page.screenshot({ path: `/tmp/boletos174-${width}.png` });
       assert.deepEqual(errors, []);
+      await page.keyboard.press("Escape");
+      await page.goto(base + "/receber", { waitUntil: "networkidle" });
+      await page
+        .locator('td[data-label="Situação"]')
+        .first()
+        .getByText("Em Cartório", { exact: true })
+        .waitFor();
+      await page.locator('td[data-label="Situação"]').first().scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `/tmp/cartorio-receber-${width}.png` });
+      rows.vw_titulos_receber[0].status_efetivo = "pago";
+      await page.reload({ waitUntil: "networkidle" });
+      assert.equal(
+        await page
+          .locator('td[data-label="Situação"]')
+          .first()
+          .getByText("Em Cartório", { exact: true })
+          .count(),
+        0,
+      );
+      rows.vw_titulos_receber[0].status_efetivo = "vencido";
       await context.close();
     }
     assert.equal(serverCalls.length, 2);
