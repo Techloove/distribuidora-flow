@@ -1,0 +1,9 @@
+-- Somente leitura. Não envia instruções nem encerra solicitações.
+with alvo as (select * from public.boletos where banco='sicredi' and nosso_numero='600001704')
+select jsonb_build_object(
+ 'boletos',(select coalesce(jsonb_agg(jsonb_build_object('id',b.id,'documento',b.documento,'parcela',b.parcela,'status',b.status,'nosso_numero',b.nosso_numero,'vencimento',b.vencimento,'vencimento_solicitado',b.vencimento_solicitado,'vencimento_solicitacao_id',b.vencimento_solicitacao_id,'condicoes_pendente_292',b.condicoes_pendente_292,'situacao_bancaria_salva',b.retorno->>'situacao')),'[]'::jsonb) from alvo b),
+ 'condicoes',(select coalesce(jsonb_agg(jsonb_build_object('id',s.id,'boleto_id',s.boleto_id,'tipo',s.tipo,'estado',s.estado,'anterior',s.anterior,'esperado',s.esperado,'created_at',s.created_at,'updated_at',s.updated_at) order by s.created_at desc),'[]'::jsonb) from public.sicredi_condicoes_historico_292 s where s.boleto_id in(select id from alvo)),
+ 'vencimentos',(select coalesce(jsonb_agg(jsonb_build_object('id',s.id,'estado',s.estado,'anterior',s.vencimento_anterior,'solicitado',s.vencimento_novo,'created_at',s.created_at,'updated_at',s.updated_at) order by s.created_at desc),'[]'::jsonb) from public.sicredi_boleto_alteracoes s where s.boleto_id in(select id from alvo)),
+ 'fila',(select coalesce(jsonb_agg(jsonb_build_object('boleto_id',f.boleto_id,'ultima_consulta',f.ultima_consulta,'proxima_consulta',f.proxima_consulta,'resultado',f.resultado,'erro',f.erro,'tem_responsavel',f.actor is not null,'conferencia_instrucao',to_jsonb(f)->'instrucao_consulta_397')),'[]'::jsonb) from public.sicredi_auto_fila_247 f where f.boleto_id in(select id from alvo)),
+ 'automacao',(select jsonb_build_object('ativo',c.ativo,'ultima_chamada',c.ultima_chamada,'executor_versao',c.executor_versao_348,'executor_em',c.executor_em_348) from public.sicredi_auto_config_247 c where c.id)
+) diagnostico;

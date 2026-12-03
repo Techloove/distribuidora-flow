@@ -1,5 +1,16 @@
 [
   {
+    "versao": "1.75.1",
+    "data": "2026-12-03",
+    "titulo": "Sicredi: confirmação automática de instruções pendentes",
+    "motivo": "Evitar avisos de instrução pendente quando o Sicredi já confirmou a alteração, usando a consulta automática existente e as validações do histórico.",
+    "novidades": [
+      "Após a fase397, alterações pendentes de vencimento, desconto e abatimento entram na prioridade da consulta automática dos boletos Sicredi registrados.",
+      "A confirmação exige identidade, valor e condições bancárias compatíveis com a solicitação. Não reenvia PATCH, não confirma por tempo e não gera recebimento; divergências continuam em conferência.",
+      "A confirmação atualiza a lista pelo acompanhamento existente. A instalação agenda as pendências atuais e preserva reservas em andamento."
+    ]
+  },
+  {
     "versao": "1.75.0",
     "data": "2026-12-03",
     "titulo": "Cartório: data de referência pelas custas e aviso em Contas a Receber",

@@ -326,3 +326,39 @@ test("baixa bancária qualificada é cancelamento, nunca recebimento", async () 
   expect(f.gravacoes[0]?.["_situacao"]).toBe("baixado");
   expect(f.gravacoes[0]?.["_dados"]).toBeNull();
 });
+
+test("confirmação de instruções usa o GET existente e preserva identidade", async () => {
+  const f = fixture({
+    nossoNumero: "123",
+    linhaDigitavel: "74891121150039736789903123451001187340000000050",
+    situacao: "EM CARTEIRA",
+    valorNominal: 100,
+    abatimento: 5,
+    tipoDesconto: "SEM_DESCONTO",
+    descontos: [],
+    dataVencimento: "2026-12-27",
+  });
+  const original = f.io.rpc;
+  f.io.rpc = async <T>(name: string, args: Record<string, unknown>) =>
+    name.includes("reservar")
+      ? ({
+          lease: "lease",
+          itens: [
+            {
+              ...boleto,
+              pendencias_397: true,
+              linha_digitavel: "74891121150039736789903123451001187340000000050",
+              valor: 100,
+            },
+          ],
+        } as T)
+      : original<T>(name, args);
+  await executarConsultaAutomatica("secret", f.io);
+  expect(f.chamadas).toBe(1);
+  expect(f.gravacoes[0]?.["_dados"]).toMatchObject({
+    confirmacao_397: {
+      nosso_numero: "123",
+      condicoes: { nominal: 100, abatimento: 5, vencimento: "2026-12-27" },
+    },
+  });
+});

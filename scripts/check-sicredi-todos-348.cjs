@@ -216,6 +216,7 @@ select set_config('request.jwt.claim.role','service_role',false);`);
         ]),
       /expirada/,
     );
+    await require("./check-sicredi-pendencias-397.cjs")({ db, id, readSql, load });
     const ator = async (n) =>
       db.exec(
         `reset role;set role authenticated;select set_config('request.jwt.claim.role','authenticated',false);select set_config('request.jwt.claim.sub','${id(n)}',false)`,

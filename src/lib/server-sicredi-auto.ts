@@ -1,3 +1,4 @@
+import { confirmacaoPendenteSicredi } from "./sicredi-confirmacao-pendente";
 import {
   FalhaConsultaSicredi,
   diagnosticoConsultaSicredi,
@@ -15,6 +16,9 @@ type Boleto = {
   posto: string;
   codigo_beneficiario: string;
   responsavel: string | null;
+  pendencias_397?: boolean;
+  linha_digitavel?: string;
+  valor?: number;
 };
 type Reserva = { lease?: string; itens: Boleto[] };
 type Config = { ambiente: string; cooperativa: string; posto: string; codigo_beneficiario: string };
@@ -46,6 +50,7 @@ export async function executarConsultaAutomatica(secret: string, io: IO) {
     let situacao = "adiado";
     let dados: ReturnType<typeof liquidacaoSicredi> | null = null;
     let diagnostico: DiagnosticoConsultaSicredi | null = null;
+    let confirmacao: Record<string, unknown> | null = null;
     if (agora() < limite) {
       if (!b.responsavel) situacao = "sem_responsavel";
       else if (
@@ -69,7 +74,16 @@ export async function executarConsultaAutomatica(secret: string, io: IO) {
               situacao = "dados_incompletos";
             }
           } else if (baixado) situacao = "baixado";
-          else situacao = estado ? "pendente" : "dados_incompletos";
+          else {
+            situacao = estado ? "pendente" : "dados_incompletos";
+            if (b.pendencias_397 && situacao === "pendente") {
+              try {
+                confirmacao = confirmacaoPendenteSicredi(retorno, b);
+              } catch {
+                confirmacao = { incompleto: true };
+              }
+            }
+          }
         } catch (erro) {
           diagnostico = diagnosticoConsultaSicredi(erro);
           situacao = "consulta_falhou";
@@ -82,7 +96,11 @@ export async function executarConsultaAutomatica(secret: string, io: IO) {
       _lease: reserva.lease,
       _boleto: b.id,
       _situacao: situacao,
-      _dados: diagnostico ? { diagnostico } : dados,
+      _dados: diagnostico
+        ? { diagnostico }
+        : confirmacao
+          ? { confirmacao_397: confirmacao }
+          : dados,
     });
     if (resultado === "liquidado") processados++;
   }

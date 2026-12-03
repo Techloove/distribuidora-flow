@@ -57,7 +57,7 @@ export function SicrediAutomatico() {
     const alteracao = q.data.ultima_alteracao;
     const anterior = ultima.current;
     ultima.current = { escopo, alteracao };
-    // A primeira leitura já acompanha a carga inicial da lista; só recarrega após mudança financeira.
+    // A primeira leitura já acompanha a carga inicial da lista; só recarrega após mudança financeira ou confirmação de instrução.
     if (anterior?.escopo === escopo && alteracao && anterior.alteracao !== alteracao) {
       void qc.invalidateQueries({ queryKey: ["boletos"] });
       void qc.invalidateQueries({ queryKey: ["contas_receber"] });
