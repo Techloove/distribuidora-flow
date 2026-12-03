@@ -123,3 +123,7 @@ test("arredondamento Sicredi mostra ação e ajuste monetário legíveis", () =>
   expect(rotuloAuditoria("ajuste_acrescimo")).toBe("Acréscimo de arredondamento");
   expect(textoValorAuditoria(0.01, "ajuste_acrescimo")).toMatch(/0,01/);
 });
+
+test("arredondamento Sicoob recebe a mesma apresentação legível", () => {
+  expect(acaoAuditoria("arredondamento_sicoob_395")).toBe("Arredondamento na liquidação Sicoob");
+});

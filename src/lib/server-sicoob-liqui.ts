@@ -47,16 +47,15 @@ export function normalizarLiquiSicoob(v: unknown, inicio: string, fim: string) {
     desconto = dinheiroSicoob(r["valorDesconto"]),
     abatimento = dinheiroSicoob(r["valorAbatimento"]),
     tarifa = r["valorTarifaMovimento"] == null ? null : dinheiroSicoob(r["valorTarifaMovimento"]);
-  // O valor liquidado precisa fechar com o título/encargos; tarifa é separada, nunca deduzida por suposição.
-  if (
-    valor <= 0 ||
-    nominal <= 0 ||
-    Math.round(valor * 100) !==
-      Math.round(nominal * 100) +
-        Math.round(mora * 100) -
-        Math.round(desconto * 100) -
-        Math.round(abatimento * 100)
-  )
+  // Mesma política da conciliação SQL: +1 centavo somente com mora positiva.
+  // Tarifa continua separada; o retorno original não é ajustado.
+  const diferenca =
+    Math.round(valor * 100) -
+    (Math.round(nominal * 100) +
+      Math.round(mora * 100) -
+      Math.round(desconto * 100) -
+      Math.round(abatimento * 100));
+  if (valor <= 0 || nominal <= 0 || (diferenca !== 0 && !(diferenca === 1 && mora > 0)))
     throw Error("LIQUI_VALORES_DIVERGENTES");
   const codigo = String(r["codigoBarras"] ?? "").trim();
   const seuNumero = String(r["seuNumero"] ?? "").trim();

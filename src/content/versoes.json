@@ -1,5 +1,16 @@
 [
   {
+    "versao": "1.74.2",
+    "data": "2026-12-03",
+    "titulo": "Sicoob: paridade no arredondamento auditado da liquidação LIQUI",
+    "motivo": "Aplicar ao retorno LIQUI Sicoob a mesma política auditada de um centavo positivo adotada no Sicredi, respeitando a mora agregada do banco.",
+    "novidades": [
+      "Após a fase395, o Sicoob aceita somente diferença positiva de R$ 0,01 com mora positiva no LIQUI. O centavo é registrado em acréscimo e identificado na auditoria.",
+      "Mantém o retorno original, o recebido, as tarifas separadas e as validações de identidade, loja, conta, período e título. Diferenças maiores, negativas e sem mora continuam em conferência.",
+      "A data de envio ao cartório depende de confirmação explícita do banco. O retorno Sicredi examinado não informa essa data; emissão, vencimento, juros, multa e tarifas não a substituem."
+    ]
+  },
+  {
     "versao": "1.74.1",
     "data": "2026-12-03",
     "titulo": "Sicredi: conciliação auditada do arredondamento de um centavo",

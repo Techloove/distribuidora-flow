@@ -233,6 +233,7 @@ export function acaoAuditoria(acao: string) {
       exclusao: "Registro excluído",
     }[tipo];
   const conhecidas: Record<string, string> = {
+    arredondamento_sicoob: "Arredondamento na liquidação Sicoob",
     arredondamento_liquidacao: "Arredondamento na liquidação Sicredi",
     alterar_restricao_comissoes: "Restrição administrativa de comissões alterada",
     acesso_sessao: "Acesso ao sistema",

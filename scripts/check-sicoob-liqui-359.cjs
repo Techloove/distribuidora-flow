@@ -42,6 +42,12 @@ insert into sicoob_operacoes_316(boleto_id,tipo,estado) values('${id(4)}','emiss
     await db.exec(receiver);
     await db.exec(fs.readFileSync("db/fase359_sicoob_liqui_financeiro.sql", "utf8"));
     await db.exec(fs.readFileSync("db/fase360_sicoob_referencias_liqui.sql", "utf8"));
+    const centMigration = fs.readFileSync(
+      "db/fase395_sicoob_arredondamento_liquidacao.sql",
+      "utf8",
+    );
+    await db.exec(centMigration);
+    await db.exec(centMigration);
     if (process.argv.includes("--rapido"))
       await require("./check-sicoob-rapido-363.cjs")({ db, id });
     assert.equal(
@@ -247,6 +253,74 @@ insert into sicoob_operacoes_316(boleto_id,tipo,estado) values('${id(4)}','emiss
       (await db.query("select * from movimentos_financeiros where tipo='saida'")).rows.length,
       0,
     );
+    // Novo ciclo LIQUI: centavo positivo auditado, sem mudar o valor bancário.
+    await db.exec("begin");
+    for (const [numero, delta, mora, ok] of [
+      [20, 0.01, 15, true],
+      [30, 0.02, 15, false],
+      [40, -0.01, 15, false],
+      [50, 0.01, 0, false],
+    ]) {
+      await db.exec(`insert into contas_receber(id,centro_id,valor,documento,parcela) values('${id(numero)}','${id(2)}',100,'Centavo',1);
+        insert into boletos(id,centro_id,banco,canal,ambiente,status,nosso_numero,seu_numero,codigo_barras,valor,data_emissao,conta_receber_id,conta_cobranca_id,sicoob_snapshot_316)
+        select '${id(numero + 1)}',centro_id,banco,canal,ambiente,'registrado','${3900 + numero}','centavo','756${"0".repeat(41)}',100,data_emissao,'${id(numero)}',conta_cobranca_id,sicoob_snapshot_316 from boletos where id='${id(4)}';
+        insert into sicoob_operacoes_316(boleto_id,tipo,estado) values('${id(numero + 1)}','emissao','confirmado');`);
+      const dados = {
+        ...event,
+        nossoNumero: String(3900 + numero),
+        seuNumero: "centavo",
+        nominal: 100,
+        mora,
+        valor: 100 + mora + delta,
+        chave: String(numero).padEnd(64, "a"),
+      };
+      const call = () =>
+        db.query(
+          "select sicoob_liqui_receber_359(job,$2,$3) r from sicoob_liqui_jobs_359 job where job.id=$1",
+          [j.id, id(numero + 1), JSON.stringify(dados)],
+        );
+      if (ok) {
+        assert.equal((await call()).rows[0].r, "baixado");
+        assert.equal((await call()).rows[0].r, "repetido");
+        const cr = (await db.query("select * from contas_receber where id=$1", [id(numero)]))
+          .rows[0];
+        assert.equal(Number(cr.valor_pago), 115.01);
+        assert.equal(Number(cr.acrescimo), 15.01);
+        const b = (await db.query("select * from boletos where id=$1", [id(numero + 1)])).rows[0];
+        assert.equal(Number(b.sicoob_recebimento_359.valor), 115.01);
+        assert.equal(Number(b.sicoob_recebimento_359.mora), 15);
+        assert.equal(
+          (
+            await db.query(
+              "select count(*)::int n from auditoria where registro_id=$1 and acao='arredondamento_sicoob_395'",
+              [id(numero + 1)],
+            )
+          ).rows[0].n,
+          1,
+        );
+        assert.equal(
+          (
+            await db.query(
+              "select count(*)::int n from movimentos_financeiros where conta_receber_id=$1",
+              [id(numero)],
+            )
+          ).rows[0].n,
+          1,
+        );
+      } else {
+        await db.exec("savepoint divergente");
+        await assert.rejects(call, /VALORES_OU_DATA_DIVERGENTES/);
+        await db.exec("rollback to savepoint divergente; release savepoint divergente");
+        assert.equal(
+          Number(
+            (await db.query("select acrescimo from contas_receber where id=$1", [id(numero)]))
+              .rows[0].acrescimo,
+          ),
+          0,
+        );
+      }
+    }
+    await db.exec("rollback");
     // Arquivos vazios encerram só o ciclo consultado, sem apagar ou criar movimentos financeiros.
     await db.query(
       "update sicoob_liqui_jobs_359 set estado='aguardar',arquivos='{}',feitos='{}',lease=gen_random_uuid(),lease_ate=now()+interval '3 minutes' where id=$1",

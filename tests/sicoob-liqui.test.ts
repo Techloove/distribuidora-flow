@@ -312,3 +312,18 @@ test("mesmo 5002 com período inválido ou mensagem conflitante continua erro", 
     expect(d.calls[1]?.args["_acao"]).toBe("erro");
   }
 });
+
+test("LIQUI aceita somente centavo positivo com mora, preservando valores bancários", () => {
+  const c = normalizarLiquiSicoob({ ...linha, valorLiquido: 202.97 }, "2026-11-01", "2026-11-30");
+  expect(c.valor).toBe(202.97);
+  expect(c.mora).toBe(22.96);
+  for (const mudanca of [
+    { valorLiquido: 202.98 },
+    { valorLiquido: 202.95 },
+    { valorLiquido: 180.01, valorMora: 0 },
+  ]) {
+    expect(() =>
+      normalizarLiquiSicoob({ ...linha, ...mudanca }, "2026-11-01", "2026-11-30"),
+    ).toThrow("LIQUI_VALORES_DIVERGENTES");
+  }
+});

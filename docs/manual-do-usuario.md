@@ -1,6 +1,6 @@
 # Manual do usuário — Caparaó System
 
-Versão 1.74.1 · 2026-12-03
+Versão 1.74.2 · 2026-12-03
 
 Este manual orienta o uso; não concede acesso aos módulos. Consulte a versão atual em Ajuda → Manual do usuário no sistema.
 
@@ -421,8 +421,8 @@ Entenda os cuidados com documentos bancários e fiscais.
 25. Após a confirmação de um abatimento, a listagem mostra uma marcação amarela com o valor e o atalho ver Opções. Dentro de Opções aparecem valor nominal, abatimento, valor após abatimento, data de confirmação e motivo, conforme a permissão do administrador para consultar o histórico. Um cancelamento de abatimento confirmado remove a marcação ativa, mantendo o histórico. Após solicitar, use Conferir no Sicredi. Envio aceito ou resposta indisponível permanece pendente até o banco devolver as condições solicitadas. Não reenvie uma instrução pendente. O histórico mostra as últimas 30 solicitações com motivo, condições anteriores, condições solicitadas e situação. Respostas inconclusivas ou recusas assíncronas exigem conferência com o banco e, quando necessário, suporte técnico.
 26. O valor após abatimento mostrado no diálogo não inclui desconto condicionado à data, juros ou multa. O financeiro preserva o valor nominal até a liquidação: desconto e abatimento efetivamente informados pelo Sicredi são contabilizados uma única vez no recebimento. A concessão não marca o título como pago nem reduz antecipadamente a exposição de crédito. Para alterar o principal para maior valor, regularize o boleto antigo e gere nova cobrança pelo fluxo existente.
 27. Na impressão e segunda via Sicredi do formulário A4 padrão, as instruções do recibo do pagador e da ficha de compensação são alinhadas à esquerda, com a mesma fonte e espaçamento usados no Sicoob. O texto vem do PDF do próprio Sicredi: preserva taxas, prazos, mensagens e condições de cada boleto. Quando o banco deixa um dos campos de instruções vazio, ele recebe o texto informado na outra via do mesmo boleto. Mudanças na configuração da conta valem para novas emissões; a segunda via segue as condições bancárias do boleto consultado. Não altera a cobrança nem movimenta o financeiro. Código de barras, QR Code, campos e tamanho da folha são preservados. Quando o modelo não permite alinhar com segurança, a impressão continua usando o PDF original do Sicredi, sem alterar nenhum campo, e mostra um aviso. Isso vale na tela de Boletos, na emissão e na expedição, inclusive em lotes. PDF ilegível, corrompido ou acima do limite continua bloqueado; tente consultar novamente sem emitir outro boleto.
-28. Na coluna Situação, Em Cartório aparece abaixo de Vencido quando o retorno salvo do banco confirma envio ao cartório ou protesto. Custas, tarifas e instruções de protesto não bastam para exibir esse indicador. Use Consultar situação no banco para atualizar a situação; boletos encerrados não mantêm esse aviso.
-29. Para investigar divergências no Sicredi, abra Opções e Conferir valores no banco. Essa consulta mostra os valores atuais recebidos do banco, o nominal, encargos, descontos e a diferença, sem baixar título nem alterar cobrança. Após instalar a fase394, a conciliação Sicredi aceita diferença positiva de exatamente R$ 0,01 quando há juros ou multa bancários. O centavo é lançado separadamente em Acréscimo, com auditoria; os valores bancários originais são preservados. Diferenças negativas, maiores, sem encargos ou com saldo do título alterado seguem para conferência. A instalação não baixa títulos: consulte novamente o boleto para processar o retorno atual. Copiar diagnóstico reúne somente os campos de conferência. O histórico do pedido pode conter o título anterior cancelado e as parcelas atuais; a consulta bancária utiliza o nosso número do boleto e a baixa utiliza o identificador do título vinculado, não o número do pedido.
+28. Na coluna Situação, Em Cartório aparece abaixo de Vencido quando o retorno salvo do banco confirma envio ao cartório ou protesto. Custas, tarifas e instruções de protesto não bastam para exibir esse indicador. Use Consultar situação no banco para atualizar a situação; boletos encerrados não mantêm esse aviso. A data efetiva de envio depende de informação explícita da API. Datas de emissão, vencimento, início de juros/multa, tarifa e consulta não substituem essa data; o retorno Sicredi examinado não a informou.
+29. Para investigar divergências no Sicredi, abra Opções e Conferir valores no banco. Essa consulta mostra os valores atuais recebidos do banco, o nominal, encargos, descontos e a diferença, sem baixar título nem alterar cobrança. Após instalar a fase394, a conciliação Sicredi aceita diferença positiva de exatamente R$ 0,01 quando há juros ou multa bancários. O centavo é lançado separadamente em Acréscimo, com auditoria; os valores bancários originais são preservados. Diferenças negativas, maiores, sem encargos ou com saldo do título alterado seguem para conferência. A instalação não baixa títulos: consulte novamente o boleto para processar o retorno atual. No Sicoob, após a fase395, a mesma política de um centavo positivo vale no processamento LIQUI com mora positiva. O Sicoob informa mora agregada: esse valor permanece como acréscimo, junto ao centavo, sem inventar divisão entre juros e multa. O retorno bancário original e a tarifa separada são preservados; o arredondamento é identificado na auditoria. Copiar diagnóstico reúne somente os campos de conferência. O histórico do pedido pode conter o título anterior cancelado e as parcelas atuais; a consulta bancária utiliza o nosso número do boleto e a baixa utiliza o identificador do título vinculado, não o número do pedido.
 
 Cuidados:
 
@@ -624,6 +624,14 @@ Cuidados:
 ## Histórico de versões
 
 Notas preservadas desde a primeira versão numerada. Consulte as instruções atuais para operar o sistema.
+
+### v1.74.2 · 2026-12-03 · Sicoob: paridade no arredondamento auditado da liquidação LIQUI
+
+Motivo da atualização: Aplicar ao retorno LIQUI Sicoob a mesma política auditada de um centavo positivo adotada no Sicredi, respeitando a mora agregada do banco.
+
+- Após a fase395, o Sicoob aceita somente diferença positiva de R$ 0,01 com mora positiva no LIQUI. O centavo é registrado em acréscimo e identificado na auditoria.
+- Mantém o retorno original, o recebido, as tarifas separadas e as validações de identidade, loja, conta, período e título. Diferenças maiores, negativas e sem mora continuam em conferência.
+- A data de envio ao cartório depende de confirmação explícita do banco. O retorno Sicredi examinado não informa essa data; emissão, vencimento, juros, multa e tarifas não a substituem.
 
 ### v1.74.1 · 2026-12-03 · Sicredi: conciliação auditada do arredondamento de um centavo
 
