@@ -1,5 +1,15 @@
 [
   {
+    "versao": "1.74.0",
+    "data": "2026-12-03",
+    "titulo": "Boletos: situação Em Cartório e conferência de valores Sicredi sem baixa",
+    "motivo": "Exibir o envio ao cartório confirmado pelo banco e permitir investigar divergências do Sicredi com uma consulta sem movimentação financeira.",
+    "novidades": [
+      "Em Cartório abaixo de Vencido usa a situação bancária salva e respeita o encerramento do boleto, com apresentação compartilhada entre Sicredi e Sicoob.",
+      "Conferir valores no banco mostra nominal, recebido, encargos, descontos e diferença no Sicredi, com diagnóstico copiável e sem baixa automática."
+    ]
+  },
+  {
     "versao": "1.73.0",
     "data": "2026-12-02",
     "titulo": "Restrição configurável de comissões somente para administradores",

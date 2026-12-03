@@ -50,11 +50,33 @@ function evento(r: Row, tipo = String(r["tipo"] ?? "")): EventoBoleto {
     esperado,
   };
 }
+function situacaoCartorio(valor: unknown) {
+  if (typeof valor !== "string") return false;
+  const estado = valor
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[_-]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toUpperCase();
+  return [
+    "EM CARTORIO",
+    "ENVIADO A CARTORIO",
+    "ENVIADO AO CARTORIO",
+    "ENCAMINHADO A CARTORIO",
+    "ENCAMINHADO AO CARTORIO",
+    "EM PROTESTO",
+    "PROTESTADO",
+  ].includes(estado);
+}
 /** Adaptadores só interpretam o retorno de cada banco. Regras visuais e histórico são compartilhados. */
 const adaptadores = {
   sicredi(b: Row) {
     return {
       nome: "Sicredi",
+      emCartorio: situacaoCartorio(
+        obj(b["retorno"])["situacao"] ?? obj(b["retorno"])["situacaoBoleto"],
+      ),
       condicoes: obj(b["condicoes_sicredi_292"]),
       alteracoes: alteracoesVencimentoConfirmadas(b),
       eventos: [
@@ -76,6 +98,9 @@ const adaptadores = {
     const eventos = lista(b["operacoes_sicoob"]).map((r) => evento(r));
     return {
       nome: "Sicoob",
+      emCartorio: situacaoCartorio(
+        obj(b["retorno"])["situacaoBoleto"] ?? obj(b["retorno"])["situacao"],
+      ),
       condicoes: obj(b["retorno"]),
       eventos,
       alteracoes: eventos
@@ -99,6 +124,7 @@ export function apresentacaoBoleto(b: Row) {
   const banco = String(b["banco"]);
   const a = adaptadores[banco as keyof typeof adaptadores]?.(b) ?? {
     nome: "Banco",
+    emCartorio: false,
     condicoes: {},
     eventos: [],
     alteracoes: [],
@@ -126,6 +152,7 @@ export function apresentacaoBoleto(b: Row) {
         : "regra";
   return {
     ...a,
+    emCartorio: a.emCartorio && ["registrado", "vencido"].includes(String(b["status"])),
     eventos,
     descontos,
     unidadeDesconto,

@@ -3,6 +3,7 @@ import { gerarBrCode } from "../src/lib/sicredi-cnab";
 const qrFixture = gerarBrCode("pix-qrcode.sicredi.com.br/qr/v2/cobv/fixture");
 import { afterAll, afterEach, beforeAll, expect, mock, test } from "bun:test";
 import {
+  conferenciaValoresSicredi,
   liquidacaoSicredi,
   linhaDigitavelSicredi,
   motivoRecusaSicredi,
@@ -20,6 +21,7 @@ const {
   sicrediPdfBoleto,
   sicrediBaixarBoleto,
   sicrediConsultarBoleto,
+  sicrediConferirValores,
   sicrediEmitirBoleto,
   sicrediConfirmarNossoNumero,
 } = await import("../src/lib/sicredi.functions");
@@ -45,6 +47,7 @@ const id = "00000000-0000-4000-8000-000000000007",
   barcode = "748" + "1".repeat(41),
   date = "2026-11-30";
 type Options = {
+  boletoInacessivel?: boolean;
   pdfFalhas?: number;
   pdfStatus?: number;
   pdfMessage?: string;
@@ -159,23 +162,25 @@ function backend(o: Options = {}) {
         },
       ];
     else if (p === "/rest/v1/boletos")
-      out = [
-        {
-          id,
-          banco: "sicredi",
-          centro_id: id,
-          nosso_numero: o.missingNosso ? null : "262000020",
-          linha_digitavel: o.invalidLine ? "" : line,
-          valor: 100,
-          status: o.statusLocal ?? "registrado",
-          retorno: o.cancelamentoPendente ? { cancelamento_sicredi_pendente: true } : {},
-          canal: "api",
-          ambiente,
-          cooperativa: coop,
-          posto,
-          codigo_beneficiario: ben,
-        },
-      ];
+      out = o.boletoInacessivel
+        ? []
+        : [
+            {
+              id,
+              banco: "sicredi",
+              centro_id: id,
+              nosso_numero: o.missingNosso ? null : "262000020",
+              linha_digitavel: o.invalidLine ? "" : line,
+              valor: 100,
+              status: o.statusLocal ?? "registrado",
+              retorno: o.cancelamentoPendente ? { cancelamento_sicredi_pendente: true } : {},
+              canal: "api",
+              ambiente,
+              cooperativa: coop,
+              posto,
+              codigo_beneficiario: ben,
+            },
+          ];
     else if (p.endsWith("/preparar_boleto_sicredi_servidor"))
       out = {
         id,
@@ -789,4 +794,46 @@ test("identificação contraditória no aceite não confirma documento híbrido 
       (c) => c.path.endsWith("/sicredi_marcar_emissao_224") && c.body._estado === "inconclusivo",
     ),
   ).toBe(true);
+});
+
+test("conferência ao vivo não liquida nem sincroniza mesmo com retorno LIQUIDADO", async () => {
+  const calls = backend({ liquidado: true });
+  const r = await sicrediConferirValores({ data: { boletoId: id, accessToken: "fixture-jwt" } });
+  expect(r).toMatchObject({ nominal: 100, recebido: 107, esperado: 107, diferenca: 0 });
+  expect(
+    calls.some((c) =>
+      /sicredi_liquidar|sincronizar_sicredi|receber_titulo|liquidar_boleto/.test(c.path),
+    ),
+  ).toBe(false);
+});
+test("conferência preserva ausência de liquidação e mostra divergência sem descontar tarifa", () => {
+  expect(conferenciaValoresSicredi({ situacao: "VENCIDO" }, 1358.93)).toMatchObject({
+    recebido: null,
+    esperado: null,
+    diferenca: null,
+  });
+  expect(
+    conferenciaValoresSicredi(
+      { situacao: "LIQUIDADO", dadosLiquidacao: { valor: 1357.3, data: "2026-12-02" } },
+      1358.93,
+    ),
+  ).toMatchObject({ esperado: 1358.93, diferenca: -1.63 });
+});
+test("conferência ao vivo mantém leitura sob RLS", async () => {
+  const calls = backend({ boletoInacessivel: true });
+  await expect(
+    sicrediConferirValores({ data: { boletoId: id, accessToken: "fixture-jwt" } }),
+  ).rejects.toThrow();
+  expect(calls.some((c) => c.path.includes("/cobranca/"))).toBe(false);
+});
+
+test("valores exibidos no extrato do pedido43 revelam diferença de um centavo", () => {
+  const r = conferenciaValoresSicredi(
+    {
+      situacao: "LIQUIDADO COMPE",
+      dadosLiquidacao: { valor: 1401.95, juros: 15.84, multa: 27.17, data: "2026-12-02" },
+    },
+    1358.93,
+  );
+  expect(r).toMatchObject({ esperado: 1401.94, diferenca: 0.01, dataLiquidacao: "2026-12-02" });
 });

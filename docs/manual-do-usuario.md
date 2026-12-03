@@ -1,6 +1,6 @@
 # Manual do usuário — Caparaó System
 
-Versão 1.73.0 · 2026-12-02
+Versão 1.74.0 · 2026-12-03
 
 Este manual orienta o uso; não concede acesso aos módulos. Consulte a versão atual em Ajuda → Manual do usuário no sistema.
 
@@ -421,6 +421,8 @@ Entenda os cuidados com documentos bancários e fiscais.
 25. Após a confirmação de um abatimento, a listagem mostra uma marcação amarela com o valor e o atalho ver Opções. Dentro de Opções aparecem valor nominal, abatimento, valor após abatimento, data de confirmação e motivo, conforme a permissão do administrador para consultar o histórico. Um cancelamento de abatimento confirmado remove a marcação ativa, mantendo o histórico. Após solicitar, use Conferir no Sicredi. Envio aceito ou resposta indisponível permanece pendente até o banco devolver as condições solicitadas. Não reenvie uma instrução pendente. O histórico mostra as últimas 30 solicitações com motivo, condições anteriores, condições solicitadas e situação. Respostas inconclusivas ou recusas assíncronas exigem conferência com o banco e, quando necessário, suporte técnico.
 26. O valor após abatimento mostrado no diálogo não inclui desconto condicionado à data, juros ou multa. O financeiro preserva o valor nominal até a liquidação: desconto e abatimento efetivamente informados pelo Sicredi são contabilizados uma única vez no recebimento. A concessão não marca o título como pago nem reduz antecipadamente a exposição de crédito. Para alterar o principal para maior valor, regularize o boleto antigo e gere nova cobrança pelo fluxo existente.
 27. Na impressão e segunda via Sicredi do formulário A4 padrão, as instruções do recibo do pagador e da ficha de compensação são alinhadas à esquerda, com a mesma fonte e espaçamento usados no Sicoob. O texto vem do PDF do próprio Sicredi: preserva taxas, prazos, mensagens e condições de cada boleto. Quando o banco deixa um dos campos de instruções vazio, ele recebe o texto informado na outra via do mesmo boleto. Mudanças na configuração da conta valem para novas emissões; a segunda via segue as condições bancárias do boleto consultado. Não altera a cobrança nem movimenta o financeiro. Código de barras, QR Code, campos e tamanho da folha são preservados. Quando o modelo não permite alinhar com segurança, a impressão continua usando o PDF original do Sicredi, sem alterar nenhum campo, e mostra um aviso. Isso vale na tela de Boletos, na emissão e na expedição, inclusive em lotes. PDF ilegível, corrompido ou acima do limite continua bloqueado; tente consultar novamente sem emitir outro boleto.
+28. Na coluna Situação, Em Cartório aparece abaixo de Vencido quando o retorno salvo do banco confirma envio ao cartório ou protesto. Custas, tarifas e instruções de protesto não bastam para exibir esse indicador. Use Consultar situação no banco para atualizar a situação; boletos encerrados não mantêm esse aviso.
+29. Para investigar divergências no Sicredi, abra Opções e Conferir valores no banco. Essa consulta mostra os valores atuais recebidos do banco, o nominal, encargos, descontos e a diferença, sem baixar título nem alterar cobrança. Copiar diagnóstico reúne somente os campos de conferência. O histórico do pedido pode conter o título anterior cancelado e as parcelas atuais; a consulta bancária utiliza o nosso número do boleto e a baixa utiliza o identificador do título vinculado, não o número do pedido.
 
 Cuidados:
 
@@ -622,6 +624,13 @@ Cuidados:
 ## Histórico de versões
 
 Notas preservadas desde a primeira versão numerada. Consulte as instruções atuais para operar o sistema.
+
+### v1.74.0 · 2026-12-03 · Boletos: situação Em Cartório e conferência de valores Sicredi sem baixa
+
+Motivo da atualização: Exibir o envio ao cartório confirmado pelo banco e permitir investigar divergências do Sicredi com uma consulta sem movimentação financeira.
+
+- Em Cartório abaixo de Vencido usa a situação bancária salva e respeita o encerramento do boleto, com apresentação compartilhada entre Sicredi e Sicoob.
+- Conferir valores no banco mostra nominal, recebido, encargos, descontos e diferença no Sicredi, com diagnóstico copiável e sem baixa automática.
 
 ### v1.73.0 · 2026-12-02 · Restrição configurável de comissões somente para administradores
 

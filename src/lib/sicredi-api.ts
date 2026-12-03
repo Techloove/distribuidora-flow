@@ -135,3 +135,62 @@ export function motivoRecusaSicredi(body: string, secrets: readonly string[] = [
   const details = [...new Set(messages.map(clean).filter(Boolean))].slice(0, 3).join(" · ");
   return details ? details.slice(0, 660) : null;
 }
+
+/** Conferência sem conciliação: tarifa não compõe nem comprova o recebimento. */
+export function conferenciaValoresSicredi(json: Record<string, unknown>, valorNominal: unknown) {
+  const nominal = money(valorNominal, "valor nominal");
+  const raw = json["dadosLiquidacao"];
+  const dados =
+    raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null;
+  const pendencias: string[] = [];
+  const ler = (chave: string, ausenteZero = false): number | null => {
+    if (!dados) return null;
+    if (dados[chave] == null && ausenteZero) return 0;
+    try {
+      return money(dados[chave], chave);
+    } catch {
+      pendencias.push(`Campo ${chave} ausente ou inválido no retorno.`);
+      return null;
+    }
+  };
+  if (!dados) pendencias.push("Sicredi não informou dados de liquidação nesta consulta.");
+  const recebido = ler("valor"),
+    juros = ler("juros", true),
+    multa = ler("multa", true),
+    desconto = ler("desconto", true),
+    abatimento = ler("abatimento", true);
+  const centavos = (v: number) => Math.round(v * 100);
+  const esperado =
+    juros !== null && multa !== null && desconto !== null && abatimento !== null
+      ? (centavos(nominal) +
+          centavos(juros) +
+          centavos(multa) -
+          centavos(desconto) -
+          centavos(abatimento)) /
+        100
+      : null;
+  let dataLiquidacao: string | null = null;
+  if (dados) {
+    try {
+      dataLiquidacao = liquidacaoSicredi(json).data;
+    } catch {
+      pendencias.push("A data ou os valores não permitem confirmar uma liquidação.");
+    }
+  }
+  return {
+    situacao: situacaoBoletoSicredi(json).situacao.slice(0, 100),
+    nominal,
+    recebido,
+    juros,
+    multa,
+    desconto,
+    abatimento,
+    esperado,
+    diferenca:
+      recebido !== null && esperado !== null
+        ? (centavos(recebido) - centavos(esperado)) / 100
+        : null,
+    dataLiquidacao,
+    pendencias,
+  };
+}

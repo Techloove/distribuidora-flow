@@ -13,6 +13,7 @@ import { erroPersistenciaSicredi } from "./sicredi-persistencia";
 import {
   SICREDI_SANDBOX,
   liquidacaoSicredi,
+  conferenciaValoresSicredi,
   situacaoBoletoSicredi,
   linhaDigitavelSicredi,
   motivoRecusaSicredi,
@@ -677,6 +678,60 @@ export const sicrediEmitirBoleto = createServerFn({ method: "POST" })
     };
   });
 
+/** Transporte compartilhado: somente GET, sem sincronização financeira. */
+async function lerSituacaoBancoSicredi(c: Conf, tk: string, nossoNumero: string) {
+  const consultaVersao = c.ambiente === "producao" ? "v2" : "v1";
+  const url = `${c.base}/cobranca/boleto/${consultaVersao}/boletos?codigoBeneficiario=${encodeURIComponent(
+    c.beneficiario,
+  )}&nossoNumero=${encodeURIComponent(nossoNumero)}`;
+  const consultaHeaders = {
+    ...headers(c, tk),
+    ...(consultaVersao === "v2" ? { "data-movimento": "true" } : {}),
+  };
+  const res = await fetchWithTimeout(url, { headers: consultaHeaders });
+  const txt = await res.text();
+  if (!res.ok) throw new Error(`Consulta Sicredi falhou (HTTP ${res.status}).`);
+  let json: unknown;
+  try {
+    json = JSON.parse(txt || "{}");
+  } catch {
+    throw new Error("Sicredi retornou uma consulta inválida.");
+  }
+  if (!json || typeof json !== "object" || Array.isArray(json))
+    throw new Error("Sicredi retornou uma consulta inválida.");
+  return { txt, json: json as Record<string, unknown> };
+}
+
+/** Conferência somente leitura: não chama baixa, sincronização ou liquidação. */
+export const sicrediConferirValores = createServerFn({ method: "POST" })
+  .inputValidator((data: { boletoId: string; accessToken?: string }) => data)
+  .handler(async ({ data }) => {
+    const { accessToken } = await requireSicrediAccess(
+      "sicredi_consultar_boleto",
+      30,
+      data.accessToken,
+    );
+    const boleto = await carregarBoleto(accessToken, data.boletoId);
+    const c = await conf();
+    conferirConvenio(boleto, c);
+    const { json } = await lerSituacaoBancoSicredi(
+      c,
+      await token(c),
+      String(boleto["nosso_numero"]),
+    );
+    if (
+      json["nossoNumero"] != null &&
+      String(json["nossoNumero"]) !== String(boleto["nosso_numero"])
+    )
+      throw new Error("O retorno não corresponde ao boleto consultado.");
+    return {
+      ...conferenciaValoresSicredi(json, boleto["valor"]),
+      nossoNumero: String(boleto["nosso_numero"]),
+      ambiente: c.ambiente,
+      consultadoEm: new Date().toISOString(),
+    };
+  });
+
 /** Consulta a situacao atual do boleto no Sicredi. */
 export const sicrediConsultarBoleto = createServerFn({ method: "POST" })
   .inputValidator((data: { boletoId: string; accessToken?: string }) => data)
@@ -691,18 +746,7 @@ export const sicrediConsultarBoleto = createServerFn({ method: "POST" })
     const c = await conf();
     conferirConvenio(boleto, c);
     const tk = await token(c);
-    const consultaVersao = c.ambiente === "producao" ? "v2" : "v1";
-    const url = `${c.base}/cobranca/boleto/${consultaVersao}/boletos?codigoBeneficiario=${encodeURIComponent(
-      c.beneficiario,
-    )}&nossoNumero=${encodeURIComponent(nossoNumero)}`;
-    const consultaHeaders = {
-      ...headers(c, tk),
-      ...(consultaVersao === "v2" ? { "data-movimento": "true" } : {}),
-    };
-    const res = await fetchWithTimeout(url, { headers: consultaHeaders });
-    const txt = await res.text();
-    if (!res.ok) throw new Error(`Consulta Sicredi falhou (${res.status}): ${txt.slice(0, 300)}`);
-    const json = JSON.parse(txt || "{}") as Record<string, unknown>;
+    const { txt, json } = await lerSituacaoBancoSicredi(c, tk, nossoNumero);
     if (
       boleto["vencimento_solicitacao_id"] &&
       vencimentoDoBanco(json["dataVencimento"]) === boleto["vencimento_solicitado"]

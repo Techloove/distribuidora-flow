@@ -124,3 +124,50 @@ test("condições de um banco não são usadas na apresentação do outro", () =
     apresentacaoBoleto({ ...equivalente("sicredi"), retorno: { abatimento: 99 } }).abatimento,
   ).toBe(5);
 });
+
+for (const banco of ["sicredi", "sicoob"]) {
+  test(`${banco}: cartório exige confirmação bancária e respeita encerramento`, () => {
+    for (const situacao of [
+      "EM CARTORIO",
+      "Em Cartório",
+      "ENCAMINHADO AO CARTORIO",
+      "PROTESTADO",
+    ]) {
+      expect(
+        apresentacaoBoleto({
+          banco,
+          status: "registrado",
+          retorno: { situacao, situacaoBoleto: situacao },
+        }).emCartorio,
+      ).toBe(true);
+      for (const status of ["liquidado", "baixado", "cancelado"]) {
+        expect(
+          apresentacaoBoleto({ banco, status, retorno: { situacao, situacaoBoleto: situacao } })
+            .emCartorio,
+        ).toBe(false);
+      }
+    }
+    for (const situacao of [
+      "VENCIDO",
+      "PROTESTO SOLICITADO",
+      "NAO ENVIADO AO CARTORIO",
+      "RETIRADO DO CARTORIO",
+      "TARIFA DE PROTESTO",
+    ]) {
+      expect(
+        apresentacaoBoleto({
+          banco,
+          status: "registrado",
+          retorno: { situacao, situacaoBoleto: situacao },
+        }).emCartorio,
+      ).toBe(false);
+    }
+    expect(
+      apresentacaoBoleto({
+        banco,
+        status: "registrado",
+        retorno: { instrucao: "Protestar após 5 dias", tarifa: "TARIFA DE PROTESTO" },
+      }).emCartorio,
+    ).toBe(false);
+  });
+}

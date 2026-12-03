@@ -1,3 +1,4 @@
+import { ConferirValoresSicredi } from "@/components/conferir-valores-sicredi";
 import { indexarPrimeiro } from "@/lib/indices-listas";
 import { apresentacaoBoleto } from "@/lib/boleto-apresentacao";
 import { HistoricoBoleto } from "./historico-boleto";
@@ -973,11 +974,25 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
                                 financeira; o título cancelado não foi reaberto automaticamente.
                               </p>
                             )}
-                            <span className="inline-block rounded-full bg-muted px-2 py-1 text-xs font-medium">
-                              {cancelamentoBoletoPendente(b)
-                                ? "Cancelamento solicitado"
-                                : (statusLabel[st] ?? st)}
-                            </span>
+                            <div className="inline-flex flex-col items-end gap-1">
+                              <div className="flex flex-wrap items-center gap-1">
+                                <span className="inline-block rounded-full bg-muted px-2 py-1 text-xs font-medium">
+                                  {cancelamentoBoletoPendente(b)
+                                    ? "Cancelamento solicitado"
+                                    : (statusLabel[st] ?? st)}
+                                </span>
+                                {st !== "vencido" && boletoVencido(b) && (
+                                  <span className="inline-block rounded-full bg-destructive/10 px-2 py-1 text-xs font-semibold text-destructive">
+                                    Vencido
+                                  </span>
+                                )}
+                              </div>
+                              {apresentacao.emCartorio && (
+                                <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">
+                                  Em Cartório
+                                </span>
+                              )}
+                            </div>
                             {apresentacao.eventos.some(
                               (e) =>
                                 ["solicitado", "enviado", "incerto"].includes(e.estado) &&
@@ -985,11 +1000,6 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
                             ) && (
                               <span className="block text-xs text-amber-700">
                                 Há solicitação aguardando confirmação · ver histórico
-                              </span>
-                            )}
-                            {st !== "vencido" && boletoVencido(b) && (
-                              <span className="ml-1 inline-block rounded-full bg-destructive/10 px-2 py-1 text-xs font-semibold text-destructive">
-                                Vencido
                               </span>
                             )}
                             {["erro", "em_processamento"].includes(st) && b["erro"] ? (
@@ -1136,6 +1146,9 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
                                     <LiquidacaoSicredi key={String(b["id"])} boleto={b} />
                                   )}
                                 <AlterarVencimentoBoleto boleto={b} />
+                                {canFinance && b["banco"] === "sicredi" && b["canal"] === "api" && (
+                                  <ConferirValoresSicredi boletoId={id} />
+                                )}
                                 <CondicoesBoletoSicredi boleto={b} />
                                 <AcoesBoletoSicoob boleto={b} />
                                 {b["banco"] === "sicoob" &&
