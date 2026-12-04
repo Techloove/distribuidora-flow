@@ -1,5 +1,15 @@
 [
   {
+    "versao": "1.75.2",
+    "data": "2026-12-04",
+    "titulo": "Pedidos: corrigir rolagem por toque na condição de pagamento",
+    "motivo": "Restabelecer a rolagem vertical das opções de pagamento por toque dentro da janela de pedido, preservando busca e seleção.",
+    "novidades": [
+      "Listas de busca dentro de janelas permanecem na área de interação e rolagem da própria janela, permitindo deslizar as condições de pagamento no celular e tablet.",
+      "O gesto por toque não aciona a navegação por mouse nem seleciona opções durante a rolagem. Busca, seleção, roda do mouse e navegação por teclado foram preservadas."
+    ]
+  },
+  {
     "versao": "1.75.1",
     "data": "2026-12-03",
     "titulo": "Sicredi: confirmação automática de instruções pendentes",

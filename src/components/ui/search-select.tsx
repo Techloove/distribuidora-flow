@@ -151,6 +151,7 @@ export function SearchSelect({
     } while (i >= 0 && i < visiveis.length && visiveis[i]?.disabled);
     if (i >= 0 && i < visiveis.length) setAtivo(i);
   }
+  const dialogContainer = anchor.current?.closest<HTMLElement>('[role="dialog"]') ?? null;
   return (
     <Popover
       open={open && !disabled}
@@ -274,6 +275,8 @@ export function SearchSelect({
       <PopoverContent
         role="presentation"
         data-search-select-results
+        portalContainer={dialogContainer}
+        {...(dialogContainer ? { collisionBoundary: dialogContainer } : {})}
         align="start"
         className="w-[var(--radix-popover-trigger-width)] min-w-[min(18rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] p-1"
         onInteractOutside={(e) => {
@@ -287,6 +290,7 @@ export function SearchSelect({
           role="listbox"
           aria-label={props["aria-label"] ?? (rotulo || "Resultados da busca")}
           className="max-h-[min(18rem,var(--radix-popover-content-available-height))] overflow-y-auto overscroll-contain"
+          style={{ touchAction: "pan-y pinch-zoom", WebkitOverflowScrolling: "touch" }}
         >
           {visiveis.map((o, i) => (
             <div
@@ -301,7 +305,9 @@ export function SearchSelect({
                 o.disabled && "cursor-not-allowed opacity-50",
               )}
               onMouseDown={(e) => e.preventDefault()}
-              onMouseEnter={() => setAtivo(i)}
+              onPointerMove={(e) => {
+                if (e.pointerType === "mouse" && e.buttons === 0) setAtivo(i);
+              }}
               onClick={() => escolher(o)}
             >
               <span className="min-w-0 flex-1 break-words">{o.label}</span>
