@@ -1,5 +1,16 @@
 [
   {
+    "versao": "1.75.3",
+    "data": "2026-12-08",
+    "titulo": "Cartório: indicar boletos com custas importadas mesmo com situação vencido",
+    "motivo": "Aplicar o critério de custas de cartório também ao indicador Em Cartório quando a situação bancária salva ainda está como vencido.",
+    "novidades": [
+      "Boletos em aberto com custas de cartório identificadas passam a exibir Em Cartório e a data das custas, mesmo sem essa situação no retorno salvo do banco. A origem pelas custas é identificada no aviso.",
+      "Contas a Receber utiliza o mesmo critério para o boleto vinculado, com leitura em lotes dos títulos filtrados e sem alterar status financeiro ou cobrança.",
+      "Boletos pagos, cancelados ou baixados e retornos explícitos de encerramento ou retirada do cartório continuam sem o aviso. Tarifas genéricas de protesto, sozinhas, não acionam o indicador."
+    ]
+  },
+  {
     "versao": "1.75.2",
     "data": "2026-12-04",
     "titulo": "Pedidos: corrigir rolagem por toque na condição de pagamento",

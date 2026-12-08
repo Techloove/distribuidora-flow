@@ -79,6 +79,27 @@ function dataCustasCartorio(itens: Custas[], emissao: unknown) {
       .at(-1) ?? ""
   );
 }
+function cartorioEncerrado(valor: unknown) {
+  const estado = String(valor ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase()
+    .replace(/[_-]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return (
+    (!/\b(PARCIAL|PENDENTE|SOLICITAD[OA])\b/.test(estado) &&
+      /^(LIQUIDAD[OA]|BAIXAD[OA]|CANCELAD[OA]|PAGO)(?: |$)/.test(estado)) ||
+    [
+      "RETIRADO DE CARTORIO",
+      "RETIRADO DO CARTORIO",
+      "RETIRADA DE CARTORIO",
+      "PROTESTO SUSTADO",
+      "PROTESTO CANCELADO",
+      "SUSTADO",
+    ].includes(estado)
+  );
+}
 function situacaoCartorio(valor: unknown) {
   if (typeof valor !== "string") return false;
   const estado = valor
@@ -103,6 +124,9 @@ const adaptadores = {
   sicredi(b: Row, tarifas: TarifasApresentacao) {
     return {
       nome: "Sicredi",
+      cartorioEncerrado: cartorioEncerrado(
+        obj(b["retorno"])["situacao"] ?? obj(b["retorno"])["situacaoBoleto"],
+      ),
       dataCustasCartorio: dataCustasCartorio(tarifas.sicredi ?? [], b["data_emissao"]),
       emCartorio: situacaoCartorio(
         obj(b["retorno"])["situacao"] ?? obj(b["retorno"])["situacaoBoleto"],
@@ -128,6 +152,9 @@ const adaptadores = {
     const eventos = lista(b["operacoes_sicoob"]).map((r) => evento(r));
     return {
       nome: "Sicoob",
+      cartorioEncerrado: cartorioEncerrado(
+        obj(b["retorno"])["situacaoBoleto"] ?? obj(b["retorno"])["situacao"],
+      ),
       dataCustasCartorio: dataCustasCartorio(
         (tarifas.sicoob ?? [])
           .filter(
@@ -169,6 +196,7 @@ export function apresentacaoBoleto(b: Row, tarifas: TarifasApresentacao = {}) {
   const banco = String(b["banco"]);
   const a = adaptadores[banco as keyof typeof adaptadores]?.(b, tarifas) ?? {
     nome: "Banco",
+    cartorioEncerrado: true,
     dataCustasCartorio: "",
     emCartorio: false,
     condicoes: {},
@@ -196,13 +224,15 @@ export function apresentacaoBoleto(b: Row, tarifas: TarifasApresentacao = {}) {
       : tipoDesconto === "VALOR" || tipoDesconto === 1
         ? "valor"
         : "regra";
+  const emCartorio =
+    ["registrado", "vencido"].includes(String(b["status"])) &&
+    !a.cartorioEncerrado &&
+    (a.emCartorio || !!a.dataCustasCartorio);
   return {
     ...a,
-    emCartorio: a.emCartorio && ["registrado", "vencido"].includes(String(b["status"])),
-    dataCustasCartorio:
-      a.emCartorio && ["registrado", "vencido"].includes(String(b["status"]))
-        ? a.dataCustasCartorio
-        : "",
+    emCartorio,
+    origemCartorio: emCartorio ? (a.emCartorio ? "banco" : "custas") : null,
+    dataCustasCartorio: emCartorio ? a.dataCustasCartorio : "",
     eventos,
     descontos,
     unidadeDesconto,

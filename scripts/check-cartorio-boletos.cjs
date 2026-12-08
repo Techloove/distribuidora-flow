@@ -8,7 +8,7 @@ const preferences = new Map(),
 Object.assign(rows.boletos[0], {
   status: "registrado",
   vencimento: "2026-01-01",
-  retorno: { situacao: "EM CARTORIO" },
+  retorno: { situacao: "VENCIDO" },
 });
 rows.sicredi_tarifas_api_280 = [
   {

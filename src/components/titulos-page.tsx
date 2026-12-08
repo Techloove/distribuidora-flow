@@ -1,3 +1,4 @@
+import { tarifasCartorioTitulos } from "@/lib/tarifas-cartorio-titulos";
 import { apresentacaoBoleto } from "@/lib/boleto-apresentacao";
 import { documentoParcelaTitulo } from "@/lib/lancamento-titulo";
 import { indexarPrimeiro } from "@/lib/indices-listas";
@@ -311,6 +312,53 @@ export function TitulosPage({
     centroGlobal,
   ]);
 
+  const boletosParaCartorio = useMemo(
+    () =>
+      rows
+        .filter((r) =>
+          ["aberto", "vencido", "parcial"].includes(String(r["status_efetivo"] ?? r["status"])),
+        )
+        .map((r) => boletoPorConta.get(String(r["id"])))
+        .filter((b): b is Row => !!b && ["registrado", "vencido"].includes(String(b["status"])))
+        .map((b) => ({ id: String(b["id"]), banco: String(b["banco"]) }))
+        .sort((a, b) => a.id.localeCompare(b.id)),
+    [rows, boletoPorConta],
+  );
+  const [boletosConsultaCustas, setBoletosConsultaCustas] = useState<
+    { id: string; banco: string }[]
+  >([]);
+  useEffect(() => {
+    const timer = setTimeout(() => setBoletosConsultaCustas(boletosParaCartorio), 250);
+    return () => clearTimeout(timer);
+  }, [boletosParaCartorio]);
+  const custasCartorio = useQuery({
+    queryKey: [
+      "boletos",
+      "cartorio-titulos",
+      session?.user.id,
+      centroGlobal,
+      getModalidade(),
+      boletosConsultaCustas,
+    ],
+    enabled:
+      !!client &&
+      isReceber &&
+      boletosParaCartorio.length > 0 &&
+      boletosConsultaCustas.length > 0 &&
+      roles.some((r) => ["admin", "gestor", "financeiro"].includes(r)),
+    staleTime: 60_000,
+    retry: false,
+    refetchInterval: 60_000,
+    queryFn: () => tarifasCartorioTitulos(client!, boletosConsultaCustas),
+  });
+  const cartorioDoTitulo = (r: Row) => {
+    const b = boletoPorConta.get(String(r["id"]));
+    return apresentacaoBoleto(b ?? {}, {
+      sicredi: custasCartorio.data?.sicredi.get(String(b?.["id"]))?.itens ?? [],
+      sicoob: custasCartorio.data?.sicoob.get(String(b?.["id"])) ?? [],
+    });
+  };
+
   const totalFiltrado = rows.reduce(
     (s, r) => s + (r["venda_aprovada"] === false ? 0 : saldoTitulo(r)),
     0,
@@ -595,6 +643,14 @@ export function TitulosPage({
         {rows.length} de {(titulos.data ?? []).length} título(s) na loja/modalidade atual · saldo{" "}
         {brl(totalFiltrado)}
       </p>
+      {isReceber && custasCartorio.isError && (
+        <p role="status" className="text-sm text-destructive">
+          Não foi possível conferir as custas de cartório dos títulos.
+          <Button variant="link" size="sm" onClick={() => void custasCartorio.refetch()}>
+            Tentar novamente
+          </Button>
+        </p>
+      )}
 
       <div className="print-area rounded-lg border border-border bg-card">
         {titulos.isLoading || lojasCarregando ? (
@@ -704,8 +760,15 @@ export function TitulosPage({
                       ["aberto", "vencido", "parcial"].includes(
                         String(r["status_efetivo"] ?? r["status"]),
                       ) &&
-                      apresentacaoBoleto(boletoPorConta.get(String(r["id"])) ?? {}).emCartorio && (
-                        <span className="mt-1 block w-fit rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">
+                      cartorioDoTitulo(r).emCartorio && (
+                        <span
+                          title={
+                            cartorioDoTitulo(r).origemCartorio === "custas"
+                              ? "Indicação baseada nas custas de cartório importadas do banco."
+                              : "Situação informada pelo banco."
+                          }
+                          className="mt-1 block w-fit rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900"
+                        >
                           Em Cartório
                         </span>
                       )}

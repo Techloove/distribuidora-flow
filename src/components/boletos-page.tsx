@@ -1000,7 +1000,14 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
                                 )}
                               </div>
                               {apresentacao.emCartorio && (
-                                <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">
+                                <span
+                                  title={
+                                    apresentacao.origemCartorio === "custas"
+                                      ? "Indicação baseada nas custas de cartório importadas do banco."
+                                      : "Situação informada pelo banco."
+                                  }
+                                  className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900"
+                                >
                                   Em Cartório
                                 </span>
                               )}

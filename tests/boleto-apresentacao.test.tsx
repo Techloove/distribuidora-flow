@@ -126,7 +126,7 @@ test("condições de um banco não são usadas na apresentação do outro", () =
 });
 
 for (const banco of ["sicredi", "sicoob"]) {
-  test(`${banco}: cartório exige confirmação bancária e respeita encerramento`, () => {
+  test(`${banco}: situação bancária de cartório respeita encerramento`, () => {
     for (const situacao of [
       "EM CARTORIO",
       "Em Cartório",
@@ -173,7 +173,7 @@ for (const banco of ["sicredi", "sicoob"]) {
 }
 
 for (const banco of ["sicredi", "sicoob"]) {
-  test(`${banco}: data das custas é referência e não cria situação de cartório`, () => {
+  test(`${banco}: custas identificadas também indicam cartório em boleto aberto`, () => {
     const b = {
       banco,
       status: "registrado",
@@ -207,7 +207,7 @@ for (const banco of ["sicredi", "sicoob"]) {
         { ...b, retorno: { situacao: "VENCIDO", situacaoBoleto: "VENCIDO" } },
         fonte("CUSTAS"),
       ).emCartorio,
-    ).toBe(false);
+    ).toBe(true);
     expect(
       apresentacaoBoleto({ ...b, status: "liquidado" }, fonte("CUSTAS")).dataCustasCartorio,
     ).toBe("");
@@ -220,5 +220,55 @@ for (const banco of ["sicredi", "sicoob"]) {
           }
         : { sicredi: [{ descricao: "CUSTAS", dia: "2026-12-01", valor: 9.19 }] };
     expect(apresentacaoBoleto(b, deOutroBanco).dataCustasCartorio).toBe("");
+  });
+}
+
+for (const banco of ["sicredi", "sicoob"]) {
+  test(`${banco}: regressão custas com retorno ainda vencido e encerramentos`, () => {
+    const b = {
+      banco,
+      status: "registrado",
+      nosso_numero: "600001720",
+      data_emissao: "2026-11-17",
+      retorno: { situacao: "VENCIDO", situacaoBoleto: "VENCIDO" },
+    };
+    const tarifas =
+      banco === "sicredi"
+        ? {
+            sicredi: [
+              { dia: "2026-12-07", descricao: "CUSTAS", valor: 9.19 },
+              { dia: "2026-12-07", descricao: "TARIFA DE PROTESTO", valor: 8.17 },
+            ],
+          }
+        : {
+            sicoob: [
+              {
+                data_lancamento: "2026-12-07",
+                descricao_bancaria_396: "CUSTAS DE CARTORIO",
+                valor: 9.19,
+                estado: "lancado",
+              },
+            ],
+          };
+    expect(apresentacaoBoleto(b, tarifas)).toMatchObject({
+      emCartorio: true,
+      origemCartorio: "custas",
+      dataCustasCartorio: "2026-12-07",
+    });
+    for (const status of ["liquidado", "baixado", "cancelado", "erro"]) {
+      expect(apresentacaoBoleto({ ...b, status }, tarifas).emCartorio).toBe(false);
+    }
+    for (const situacao of [
+      "LIQUIDADO COMPE",
+      "BAIXADO",
+      "RETIRADO DO CARTORIO",
+      "PROTESTO SUSTADO",
+    ]) {
+      expect(
+        apresentacaoBoleto({ ...b, retorno: { situacao, situacaoBoleto: situacao } }, tarifas)
+          .emCartorio,
+      ).toBe(false);
+    }
+    expect(apresentacaoBoleto(b).emCartorio).toBe(false);
   });
 }
