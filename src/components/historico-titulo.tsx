@@ -1,9 +1,10 @@
+import { lerPaginas } from "@/lib/paginacao";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Clock3 } from "lucide-react";
 import { useSupabase } from "@/lib/supabase-provider";
 import { useAcesso } from "@/lib/permissoes";
-import { brl, dataBr } from "@/lib/formatacao";
+import { brl, dataBr, dataHoraBr } from "@/lib/formatacao";
 import { OCORRENCIAS } from "@/lib/sicredi-cnab";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,7 +34,7 @@ export function HistoricoTitulo({ titulo }: { titulo: Row }) {
           titulo: "Parcela criada",
           detalhe: `Documento ${titulo["documento"] ?? "—"} · parcela ${titulo["parcela"] ?? "—"} · ${brl(titulo["valor"])}`,
         });
-      const [mov, books] = await Promise.all([
+      const [mov, books, cartorio] = await Promise.all([
         client!
           .from("movimentos_financeiros")
           .select("*", { count: "exact" })
@@ -48,7 +49,31 @@ export function HistoricoTitulo({ titulo }: { titulo: Row }) {
               .order("created_at", { ascending: false })
               .limit(100)
           : Promise.resolve({ data: [], error: null }),
+        acesso.pode("/boletos")
+          ? lerPaginas<Row>((inicio, fim) =>
+              client!
+                .from("boleto_ocorrencias_cartorio_398")
+                .select(
+                  "id,boleto_id,banco,tipo,data_referencia,descricao,boleto:boletos(nosso_numero)",
+                )
+                .eq("titulo_id", id)
+                .order("data_referencia", { ascending: false })
+                .order("id")
+                .range(inicio, fim),
+            )
+              .then((data) => ({ data, error: false }))
+              .catch(() => ({ data: [] as Row[], error: true }))
+          : Promise.resolve({ data: [] as Row[], error: false }),
       ]);
+      if (cartorio.error)
+        errors.push("Histórico de cartório e sustação indisponível. Tente atualizar.");
+      for (const e of cartorio.data)
+        events.push({
+          id: `cartorio:${e["id"]}`,
+          data: String(e["data_referencia"]),
+          titulo: e["tipo"] === "sustacao" ? "Sustação" : "Cartório",
+          detalhe: `${e["banco"] === "sicoob" ? "Sicoob" : "Sicredi"} · nosso número ${(e["boleto"] as Row | null)?.["nosso_numero"] ?? "—"} · referência pela data da tarifa importada · ${String(e["descricao"] ?? "")}`,
+        });
       if (mov.error) errors.push("Recebimentos indisponíveis. Tente atualizar.");
       else
         for (const r of (mov.data ?? []) as unknown as Row[])
@@ -162,9 +187,9 @@ export function HistoricoTitulo({ titulo }: { titulo: Row }) {
                   <li key={e.id}>
                     <p className="text-xs text-muted-foreground">
                       {e.data && !isNaN(Date.parse(e.data))
-                        ? new Date(
-                            e.data.length === 10 ? `${e.data}T12:00:00-03:00` : e.data,
-                          ).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })
+                        ? e.data.length === 10
+                          ? dataBr(e.data)
+                          : dataHoraBr(e.data)
                         : "Data não disponível"}
                     </p>
                     <h3 className="mt-1 text-sm font-medium">{e.titulo}</h3>
@@ -179,7 +204,9 @@ export function HistoricoTitulo({ titulo }: { titulo: Row }) {
               )}
               <p className="text-xs text-muted-foreground">
                 Solicitações mostram o estado atual; os horários de confirmação só aparecem quando
-                existe um evento registrado. Até 100 eventos por fonte.
+                existe um evento registrado. Cartório e Sustação usam as datas das tarifas como
+                referência. Recebimentos, boletos, CNAB e alterações de vencimento mostram até 100
+                registros por fonte.
               </p>
             </>
           )}

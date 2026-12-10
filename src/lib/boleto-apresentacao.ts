@@ -1,3 +1,4 @@
+import { tipoTarifaCartorio } from "./ocorrencias-cartorio";
 import { alteracoesVencimentoConfirmadas, dataBoleto } from "./boletos-lista";
 type Row = Record<string, unknown>;
 export type EventoBoleto = {
@@ -52,26 +53,22 @@ function evento(r: Row, tipo = String(r["tipo"] ?? "")): EventoBoleto {
 }
 type Custas = { dia: string; descricao: string; valor: number };
 type TarifasApresentacao = { sicredi?: Custas[]; sicoob?: Row[] };
-function dataCustasCartorio(itens: Custas[], emissao: unknown) {
+function dataCustasCartorio(
+  itens: Custas[],
+  emissao: unknown,
+  tipo: "cartorio" | "sustacao" = "cartorio",
+) {
   const inicio = dataBoleto(emissao);
   return (
     itens
       .filter((item) => {
-        const descricao = item.descricao
-          .normalize("NFD")
-          .replace(/[\u0300-\u036f]/g, "")
-          .toUpperCase()
-          .trim();
         const dia = dataBoleto(item.dia);
         return (
           dia &&
           (!inicio || dia >= inicio) &&
           Number.isFinite(item.valor) &&
           item.valor > 0 &&
-          !/\b(ESTORNO|ESTORNAD[OA]|DEVOLUCAO|SUSTACAO|CANCELAMENTO)\b/.test(descricao) &&
-          (descricao === "CUSTAS" ||
-            (/\b(CUSTAS?|EMOLUMENTOS?)\b/.test(descricao) &&
-              /\b(CARTORIO|PROTESTO)\b/.test(descricao)))
+          tipoTarifaCartorio(item.descricao) === tipo
         );
       })
       .map((item) => item.dia)
@@ -128,6 +125,7 @@ const adaptadores = {
         obj(b["retorno"])["situacao"] ?? obj(b["retorno"])["situacaoBoleto"],
       ),
       dataCustasCartorio: dataCustasCartorio(tarifas.sicredi ?? [], b["data_emissao"]),
+      dataTarifaSustacao: dataCustasCartorio(tarifas.sicredi ?? [], b["data_emissao"], "sustacao"),
       emCartorio: situacaoCartorio(
         obj(b["retorno"])["situacao"] ?? obj(b["retorno"])["situacaoBoleto"],
       ),
@@ -170,6 +168,22 @@ const adaptadores = {
           })),
         b["data_emissao"],
       ),
+      dataTarifaSustacao: dataCustasCartorio(
+        (tarifas.sicoob ?? [])
+          .filter(
+            (t) =>
+              !["estornado", "retorno_divergente", "movimento_divergente"].includes(
+                String(t["estado"]),
+              ),
+          )
+          .map((t) => ({
+            dia: String(t["data_lancamento"] ?? ""),
+            descricao: String(t["descricao_bancaria_396"] ?? ""),
+            valor: Number(t["valor"]),
+          })),
+        b["data_emissao"],
+        "sustacao",
+      ),
       emCartorio: situacaoCartorio(
         obj(b["retorno"])["situacaoBoleto"] ?? obj(b["retorno"])["situacao"],
       ),
@@ -198,6 +212,7 @@ export function apresentacaoBoleto(b: Row, tarifas: TarifasApresentacao = {}) {
     nome: "Banco",
     cartorioEncerrado: true,
     dataCustasCartorio: "",
+    dataTarifaSustacao: "",
     emCartorio: false,
     condicoes: {},
     eventos: [],
@@ -228,11 +243,25 @@ export function apresentacaoBoleto(b: Row, tarifas: TarifasApresentacao = {}) {
     ["registrado", "vencido"].includes(String(b["status"])) &&
     !a.cartorioEncerrado &&
     (a.emCartorio || !!a.dataCustasCartorio);
+  const situacaoFinanceira = String(
+    banco === "sicredi"
+      ? (obj(b["retorno"])["situacao"] ?? obj(b["retorno"])["situacaoBoleto"] ?? "")
+      : (obj(b["retorno"])["situacaoBoleto"] ?? obj(b["retorno"])["situacao"] ?? ""),
+  )
+    .trim()
+    .toUpperCase();
+  const financeiroEncerrado =
+    !/\b(PARCIAL|PENDENTE|SOLICITAD[OA])\b/.test(situacaoFinanceira) &&
+    /^(LIQUIDAD[OA]|BAIXAD[OA]|CANCELAD[OA]|PAGO)(?: |$)/.test(situacaoFinanceira);
+  const exibirReferencias =
+    ["registrado", "vencido"].includes(String(b["status"])) && !financeiroEncerrado;
   return {
     ...a,
     emCartorio,
     origemCartorio: emCartorio ? (a.emCartorio ? "banco" : "custas") : null,
-    dataCustasCartorio: emCartorio ? a.dataCustasCartorio : "",
+    mostrarCartorio: exibirReferencias && (emCartorio || !!a.dataCustasCartorio),
+    dataCustasCartorio: exibirReferencias ? a.dataCustasCartorio : "",
+    dataTarifaSustacao: exibirReferencias ? a.dataTarifaSustacao : "",
     eventos,
     descontos,
     unidadeDesconto,

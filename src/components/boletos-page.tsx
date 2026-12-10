@@ -1,3 +1,4 @@
+import { IndicadoresCartorio } from "@/components/indicadores-cartorio";
 import { ConferirValoresSicredi } from "@/components/conferir-valores-sicredi";
 import { indexarPrimeiro } from "@/lib/indices-listas";
 import { apresentacaoBoleto } from "@/lib/boleto-apresentacao";
@@ -999,26 +1000,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
                                   </span>
                                 )}
                               </div>
-                              {apresentacao.emCartorio && (
-                                <span
-                                  title={
-                                    apresentacao.origemCartorio === "custas"
-                                      ? "Indicação baseada nas custas de cartório importadas do banco."
-                                      : "Situação informada pelo banco."
-                                  }
-                                  className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900"
-                                >
-                                  Em Cartório
-                                </span>
-                              )}
-                              {apresentacao.dataCustasCartorio && (
-                                <span
-                                  className="text-xs text-muted-foreground"
-                                  title="Data do lançamento das custas usada como referência; não é confirmação da data efetiva de entrada no cartório."
-                                >
-                                  {dataBr(apresentacao.dataCustasCartorio)} · Data das custas
-                                </span>
-                              )}
+                              <IndicadoresCartorio apresentacao={apresentacao} />
                             </div>
                             {apresentacao.eventos.some(
                               (e) =>

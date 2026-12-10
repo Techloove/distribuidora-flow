@@ -13,10 +13,39 @@ Object.assign(rows.boletos[0], {
 rows.sicredi_tarifas_api_280 = [
   {
     boleto_id: rows.boletos[0].id,
-    data_lancamento: "2026-12-01",
+    data_lancamento: "2026-12-07",
     centro_id: center,
     tarifa_total: 9.19,
     debitos: [{ descricao: "CUSTAS", valor: 9.19 }],
+  },
+];
+rows.sicredi_tarifas_api_280.push({
+  boleto_id: rows.boletos[0].id,
+  data_lancamento: "2026-12-08",
+  centro_id: center,
+  tarifa_total: 8.17,
+  debitos: [{ descricao: "TARIFA DE SUSTACAO", valor: 8.17 }],
+});
+rows.boleto_ocorrencias_cartorio_398 = [
+  {
+    id: "00000000-0000-4000-8000-000000008001",
+    titulo_id: rows.vw_titulos_receber[0].id,
+    boleto_id: rows.boletos[0].id,
+    banco: "sicredi",
+    tipo: "cartorio",
+    data_referencia: "2026-12-07",
+    descricao: "CUSTAS",
+    boleto: { nosso_numero: rows.boletos[0].nosso_numero },
+  },
+  {
+    id: "00000000-0000-4000-8000-000000008002",
+    titulo_id: rows.vw_titulos_receber[0].id,
+    boleto_id: rows.boletos[0].id,
+    banco: "sicredi",
+    tipo: "sustacao",
+    data_referencia: "2026-12-08",
+    descricao: "TARIFA DE SUSTACAO",
+    boleto: { nosso_numero: rows.boletos[0].nosso_numero },
   },
 ];
 rows.vw_titulos_receber[0].status_efetivo = "vencido";
@@ -132,12 +161,12 @@ rows.vw_titulos_receber[0].status_efetivo = "vencido";
       page.on("pageerror", (e) => errors.push(e.message));
       await page.goto(base + "/boletos", { waitUntil: "networkidle" });
       const cell = page.locator('td[data-label="Situação"]').first();
-      await cell.getByText("Em Cartório", { exact: true }).waitFor();
-      await cell.getByText("01/12/2026 · Data das custas", { exact: true }).waitFor();
+      await cell.getByText("Cartório: 07/12/2026", { exact: true }).waitFor();
+      await cell.getByText("Sustação: 08/12/2026", { exact: true }).waitFor();
       await cell.scrollIntoViewIfNeeded();
       await page.screenshot({ path: `/tmp/cartorio-data-${width}.png` });
       const vencido = await cell.getByText("Vencido", { exact: true }).boundingBox();
-      const cartorio = await cell.getByText("Em Cartório", { exact: true }).boundingBox();
+      const cartorio = await cell.getByText("Cartório: 07/12/2026", { exact: true }).boundingBox();
       assert(cartorio.y >= vencido.y + vencido.height - 1);
       await page.getByRole("button", { name: "Opções", exact: true }).first().click();
       await page.getByRole("button", { name: "Conferir valores no banco", exact: true }).click();
@@ -148,30 +177,44 @@ rows.vw_titulos_receber[0].status_efetivo = "vencido";
       await page.screenshot({ path: `/tmp/boletos174-${width}.png` });
       assert.deepEqual(errors, []);
       await page.keyboard.press("Escape");
-      await page.goto(base + "/receber", { waitUntil: "networkidle" });
+      await page.goto(base + "/receber?titulo=" + rows.vw_titulos_receber[0].id, {
+        waitUntil: "networkidle",
+      });
       await page
         .locator('td[data-label="Situação"]')
         .first()
-        .getByText("Em Cartório", { exact: true })
+        .getByText("Cartório: 07/12/2026", { exact: true })
         .waitFor();
       await page.locator('td[data-label="Situação"]').first().scrollIntoViewIfNeeded();
       await page.screenshot({ path: `/tmp/cartorio-receber-${width}.png` });
       rows.vw_titulos_receber[0].status_efetivo = "pago";
+      rows.vw_titulos_receber[0].valor_pago = rows.vw_titulos_receber[0].valor;
+      rows.vw_titulos_receber[0].saldo = 0;
       await page.reload({ waitUntil: "networkidle" });
+      await page.locator('td[data-label="Situação"]').first().waitFor();
       assert.equal(
         await page
           .locator('td[data-label="Situação"]')
           .first()
-          .getByText("Em Cartório", { exact: true })
+          .getByText("Cartório: 07/12/2026", { exact: true })
           .count(),
         0,
       );
+      await page.getByRole("button", { name: "Opções", exact: true }).first().click();
+      await page.getByRole("button", { name: "Histórico", exact: true }).click();
+      const historico = page.getByRole("dialog", { name: "Histórico da parcela" });
+      await historico.getByRole("heading", { name: "Cartório", exact: true }).waitFor();
+      await historico.getByRole("heading", { name: "Sustação", exact: true }).waitFor();
+      await historico.getByText("08/12/2026", { exact: true }).waitFor();
+      await page.screenshot({ path: `/tmp/cartorio-historico-${width}.png` });
       rows.vw_titulos_receber[0].status_efetivo = "vencido";
+      rows.vw_titulos_receber[0].valor_pago = 0;
+      rows.vw_titulos_receber[0].saldo = rows.vw_titulos_receber[0].valor;
       await context.close();
     }
     assert.equal(serverCalls.length, 2);
     console.log(
-      "OK: Em Cartório abaixo de Vencido e conferência somente leitura em 1366px e 390px.",
+      "OK: Cartório/Sustação com datas nas duas telas; histórico consultável com título pago em 1366px e 390px.",
     );
   } finally {
     await browser.close();

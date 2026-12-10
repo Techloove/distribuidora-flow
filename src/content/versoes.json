@@ -1,5 +1,16 @@
 [
   {
+    "versao": "1.76.0",
+    "data": "2026-12-10",
+    "titulo": "Cartório e sustação: datas compactas e histórico permanente do título",
+    "motivo": "Exibir referências compactas de cartório e sustação e preservar suas datas no histórico do título após pagamento ou baixa.",
+    "novidades": [
+      "Boletos e Contas a Receber mostram Cartório: DD/MM/AAAA e Sustação: DD/MM/AAAA, utilizando as datas das respectivas tarifas importadas. A origem permanece identificada como referência, sem afirmar confirmação administrativa pelo banco.",
+      "Após aplicar a fase398, o Histórico da parcela registra essas referências automaticamente para Sicredi e Sicoob, incluindo tarifas já importadas. Os registros permanecem após pagamento, baixa ou ausência da tarifa em consultas posteriores.",
+      "Reconsultas não duplicam o histórico. Acesso restrito por loja e permissões financeiras; a instalação não gera cobranças, recebimentos ou mudanças no saldo do título."
+    ]
+  },
+  {
     "versao": "1.75.3",
     "data": "2026-12-08",
     "titulo": "Cartório: indicar boletos com custas importadas mesmo com situação vencido",

@@ -1,3 +1,4 @@
+import { IndicadoresCartorio } from "../src/components/indicadores-cartorio";
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { apresentacaoBoleto } from "../src/lib/boleto-apresentacao";
@@ -270,5 +271,56 @@ for (const banco of ["sicredi", "sicoob"]) {
       ).toBe(false);
     }
     expect(apresentacaoBoleto(b).emCartorio).toBe(false);
+  });
+}
+
+for (const banco of ["sicredi", "sicoob"]) {
+  test(`${banco}: cartório e sustação exibem suas próprias datas de referência`, () => {
+    const b = {
+      banco,
+      status: "registrado",
+      data_emissao: "2026-11-17",
+      retorno: { situacao: "VENCIDO", situacaoBoleto: "VENCIDO" },
+    };
+    const itens = [
+      { dia: "2026-12-07", descricao: "CUSTAS", valor: 9.19 },
+      { dia: "2026-12-08", descricao: "TARIFA DE SUSTACAO", valor: 8.17 },
+    ];
+    const tarifas =
+      banco === "sicredi"
+        ? { sicredi: itens }
+        : {
+            sicoob: itens.map((i) => ({
+              data_lancamento: i.dia,
+              descricao_bancaria_396: i.descricao,
+              valor: i.valor,
+              estado: "lancado",
+            })),
+          };
+    const a = apresentacaoBoleto(b, tarifas);
+    expect(a).toMatchObject({
+      mostrarCartorio: true,
+      dataCustasCartorio: "2026-12-07",
+      dataTarifaSustacao: "2026-12-08",
+    });
+    const html = renderToStaticMarkup(<IndicadoresCartorio apresentacao={a} />);
+    expect(html).toContain("Cartório: 07/12/2026");
+    expect(html).toContain("Sustação: 08/12/2026");
+    expect(html).not.toContain("Em Cartório");
+    expect(html).not.toContain("Data das custas");
+    const retirado = apresentacaoBoleto(
+      { ...b, retorno: { situacao: "PROTESTO SUSTADO", situacaoBoleto: "PROTESTO SUSTADO" } },
+      tarifas,
+    );
+    expect(retirado.emCartorio).toBe(false);
+    expect(retirado.dataTarifaSustacao).toBe("2026-12-08");
+    expect(retirado.dataCustasCartorio).toBe("2026-12-07");
+    for (const status of ["liquidado", "cancelado", "baixado"]) {
+      expect(
+        renderToStaticMarkup(
+          <IndicadoresCartorio apresentacao={apresentacaoBoleto({ ...b, status }, tarifas)} />,
+        ),
+      ).toBe("");
+    }
   });
 }

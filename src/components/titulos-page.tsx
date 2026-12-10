@@ -1,3 +1,4 @@
+import { IndicadoresCartorio } from "@/components/indicadores-cartorio";
 import { tarifasCartorioTitulos } from "@/lib/tarifas-cartorio-titulos";
 import { apresentacaoBoleto } from "@/lib/boleto-apresentacao";
 import { documentoParcelaTitulo } from "@/lib/lancamento-titulo";
@@ -759,18 +760,8 @@ export function TitulosPage({
                     {isReceber &&
                       ["aberto", "vencido", "parcial"].includes(
                         String(r["status_efetivo"] ?? r["status"]),
-                      ) &&
-                      cartorioDoTitulo(r).emCartorio && (
-                        <span
-                          title={
-                            cartorioDoTitulo(r).origemCartorio === "custas"
-                              ? "Indicação baseada nas custas de cartório importadas do banco."
-                              : "Situação informada pelo banco."
-                          }
-                          className="mt-1 block w-fit rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900"
-                        >
-                          Em Cartório
-                        </span>
+                      ) && (
+                        <IndicadoresCartorio className="mt-1" apresentacao={cartorioDoTitulo(r)} />
                       )}
                   </TableCell>
                   {isReceber ? (
