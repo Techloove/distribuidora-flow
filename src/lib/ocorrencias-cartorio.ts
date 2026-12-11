@@ -13,3 +13,19 @@ export function tipoTarifaCartorio(valor: unknown): "cartorio" | "sustacao" | nu
     ? "cartorio"
     : null;
 }
+
+/** Baixa do boleto, separada de sustação/cancelamento de protesto e de estornos. */
+export function tarifaBaixaIdentificada(valor: unknown): boolean {
+  const d = String(valor ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase()
+    .trim();
+  return (
+    !/\b(ESTORNO|ESTORNAD[OA]|DEVOLUCAO|SUSTACAO|PROTESTO|CARTORIO|LIQUIDACAO|PAGAMENTO|RECEBIMENTO|ENTRADA)\b/.test(
+      d,
+    ) &&
+    /\b(TARIFAS?|TAXAS?)\b/.test(d) &&
+    /\b(BAIXA|CANCELAMENTO)\b/.test(d)
+  );
+}

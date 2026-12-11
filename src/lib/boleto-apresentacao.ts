@@ -1,4 +1,4 @@
-import { tipoTarifaCartorio } from "./ocorrencias-cartorio";
+import { tipoTarifaCartorio, tarifaBaixaIdentificada } from "./ocorrencias-cartorio";
 import { alteracoesVencimentoConfirmadas, dataBoleto } from "./boletos-lista";
 type Row = Record<string, unknown>;
 export type EventoBoleto = {
@@ -53,10 +53,10 @@ function evento(r: Row, tipo = String(r["tipo"] ?? "")): EventoBoleto {
 }
 type Custas = { dia: string; descricao: string; valor: number };
 type TarifasApresentacao = { sicredi?: Custas[]; sicoob?: Row[] };
-function dataCustasCartorio(
+function dataTarifaIdentificada(
   itens: Custas[],
   emissao: unknown,
-  tipo: "cartorio" | "sustacao" = "cartorio",
+  tipo: "cartorio" | "sustacao" | "baixa" = "cartorio",
 ) {
   const inicio = dataBoleto(emissao);
   return (
@@ -68,13 +68,33 @@ function dataCustasCartorio(
           (!inicio || dia >= inicio) &&
           Number.isFinite(item.valor) &&
           item.valor > 0 &&
-          tipoTarifaCartorio(item.descricao) === tipo
+          (tipo === "baixa"
+            ? tarifaBaixaIdentificada(item.descricao)
+            : tipoTarifaCartorio(item.descricao) === tipo)
         );
       })
       .map((item) => item.dia)
       .sort()
       .at(-1) ?? ""
   );
+}
+function diaConfirmacao(valor: unknown): string {
+  const s = typeof valor === "string" ? valor : "";
+  if (
+    !dataBoleto(s.slice(0, 10)) ||
+    !/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(s)
+  )
+    return "";
+  const d = new Date(s);
+  if (!Number.isFinite(d.getTime())) return "";
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(d);
+  const p = (tipo: string) => parts.find((p) => p.type === tipo)?.value ?? "";
+  return dataBoleto(`${p("year")}-${p("month")}-${p("day")}`);
 }
 function cartorioEncerrado(valor: unknown) {
   const estado = String(valor ?? "")
@@ -124,8 +144,13 @@ const adaptadores = {
       cartorioEncerrado: cartorioEncerrado(
         obj(b["retorno"])["situacao"] ?? obj(b["retorno"])["situacaoBoleto"],
       ),
-      dataCustasCartorio: dataCustasCartorio(tarifas.sicredi ?? [], b["data_emissao"]),
-      dataTarifaSustacao: dataCustasCartorio(tarifas.sicredi ?? [], b["data_emissao"], "sustacao"),
+      dataCustasCartorio: dataTarifaIdentificada(tarifas.sicredi ?? [], b["data_emissao"]),
+      dataTarifaSustacao: dataTarifaIdentificada(
+        tarifas.sicredi ?? [],
+        b["data_emissao"],
+        "sustacao",
+      ),
+      dataTarifaBaixa: dataTarifaIdentificada(tarifas.sicredi ?? [], b["data_emissao"], "baixa"),
       emCartorio: situacaoCartorio(
         obj(b["retorno"])["situacao"] ?? obj(b["retorno"])["situacaoBoleto"],
       ),
@@ -148,42 +173,26 @@ const adaptadores = {
   },
   sicoob(b: Row, tarifas: TarifasApresentacao) {
     const eventos = lista(b["operacoes_sicoob"]).map((r) => evento(r));
+    const itens = (tarifas.sicoob ?? [])
+      .filter(
+        (t) =>
+          !["estornado", "retorno_divergente", "movimento_divergente"].includes(
+            String(t["estado"]),
+          ),
+      )
+      .map((t) => ({
+        dia: String(t["data_lancamento"] ?? ""),
+        descricao: String(t["descricao_bancaria_396"] ?? ""),
+        valor: Number(t["valor"]),
+      }));
     return {
       nome: "Sicoob",
       cartorioEncerrado: cartorioEncerrado(
         obj(b["retorno"])["situacaoBoleto"] ?? obj(b["retorno"])["situacao"],
       ),
-      dataCustasCartorio: dataCustasCartorio(
-        (tarifas.sicoob ?? [])
-          .filter(
-            (t) =>
-              !["estornado", "retorno_divergente", "movimento_divergente"].includes(
-                String(t["estado"]),
-              ),
-          )
-          .map((t) => ({
-            dia: String(t["data_lancamento"] ?? ""),
-            descricao: String(t["descricao_bancaria_396"] ?? ""),
-            valor: Number(t["valor"]),
-          })),
-        b["data_emissao"],
-      ),
-      dataTarifaSustacao: dataCustasCartorio(
-        (tarifas.sicoob ?? [])
-          .filter(
-            (t) =>
-              !["estornado", "retorno_divergente", "movimento_divergente"].includes(
-                String(t["estado"]),
-              ),
-          )
-          .map((t) => ({
-            dia: String(t["data_lancamento"] ?? ""),
-            descricao: String(t["descricao_bancaria_396"] ?? ""),
-            valor: Number(t["valor"]),
-          })),
-        b["data_emissao"],
-        "sustacao",
-      ),
+      dataCustasCartorio: dataTarifaIdentificada(itens, b["data_emissao"]),
+      dataTarifaSustacao: dataTarifaIdentificada(itens, b["data_emissao"], "sustacao"),
+      dataTarifaBaixa: dataTarifaIdentificada(itens, b["data_emissao"], "baixa"),
       emCartorio: situacaoCartorio(
         obj(b["retorno"])["situacaoBoleto"] ?? obj(b["retorno"])["situacao"],
       ),
@@ -213,11 +222,20 @@ export function apresentacaoBoleto(b: Row, tarifas: TarifasApresentacao = {}) {
     cartorioEncerrado: true,
     dataCustasCartorio: "",
     dataTarifaSustacao: "",
+    dataTarifaBaixa: "",
     emCartorio: false,
     condicoes: {},
     eventos: [],
     alteracoes: [],
   };
+  const datasConfirmadas = lista(b["operacoes_sicoob"])
+    .filter((e) => banco === "sicoob" && e["tipo"] === "baixar" && e["estado"] === "confirmado")
+    .map((e) => diaConfirmacao(e["updated_at"]))
+    .filter((d) => d && (!dataBoleto(b["data_emissao"]) || d >= String(b["data_emissao"])))
+    .sort();
+  const dataConfirmacaoBaixa = datasConfirmadas.at(-1) ?? "";
+  const encerrado = ["baixado", "cancelado"].includes(String(b["status"]));
+  const dataReferenciaBaixa = encerrado ? a.dataTarifaBaixa || dataConfirmacaoBaixa : "";
   const abatimento = Number(a.condicoes["abatimento"] ?? 0);
   const eventos = a.eventos.sort(
     (a, b) =>
@@ -258,6 +276,8 @@ export function apresentacaoBoleto(b: Row, tarifas: TarifasApresentacao = {}) {
   return {
     ...a,
     emCartorio,
+    dataReferenciaBaixa,
+    origemDataBaixa: dataReferenciaBaixa ? (a.dataTarifaBaixa ? "tarifa" : "confirmacao") : null,
     origemCartorio: emCartorio ? (a.emCartorio ? "banco" : "custas") : null,
     mostrarCartorio: exibirReferencias && (emCartorio || !!a.dataCustasCartorio),
     dataCustasCartorio: exibirReferencias ? a.dataCustasCartorio : "",

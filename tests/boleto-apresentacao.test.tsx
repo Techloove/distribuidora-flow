@@ -324,3 +324,75 @@ for (const banco of ["sicredi", "sicoob"]) {
     }
   });
 }
+
+for (const banco of ["sicredi", "sicoob"]) {
+  test(`${banco}: baixa mostra data da tarifa identificada somente no ciclo encerrado`, () => {
+    const b = {
+      banco,
+      status: "baixado",
+      data_emissao: "2026-11-17",
+      updated_at: "2026-12-10T12:00:00Z",
+    };
+    const f = (descricao: string, dia = "2026-12-08", valor = 1.02) =>
+      banco === "sicredi"
+        ? { sicredi: [{ dia, descricao, valor }] }
+        : {
+            sicoob: [
+              { data_lancamento: dia, descricao_bancaria_396: descricao, valor, estado: "lancado" },
+            ],
+          };
+    expect(apresentacaoBoleto(b, f("TARIFA DE BAIXA"))).toMatchObject({
+      dataReferenciaBaixa: "2026-12-08",
+      origemDataBaixa: "tarifa",
+    });
+    expect(
+      apresentacaoBoleto({ ...b, status: "cancelado" }, f("TARIFA BAIXA / CANCELAMENTO"))
+        .dataReferenciaBaixa,
+    ).toBe("2026-12-08");
+    for (const status of ["registrado", "pendente", "em_processamento", "liquidado"])
+      expect(apresentacaoBoleto({ ...b, status }, f("TARIFA DE BAIXA")).dataReferenciaBaixa).toBe(
+        "",
+      );
+    for (const descricao of [
+      "TARIFA DE COBRANCA",
+      "TARIFA DE SUSTACAO",
+      "TARIFA BAIXA DE PROTESTO",
+      "ESTORNO TARIFA DE BAIXA",
+      "TARIFA BAIXA / LIQUIDACAO",
+    ])
+      expect(apresentacaoBoleto(b, f(descricao)).dataReferenciaBaixa).toBe("");
+    expect(apresentacaoBoleto(b, f("TARIFA DE BAIXA", "2026-11-16")).dataReferenciaBaixa).toBe("");
+    expect(apresentacaoBoleto(b, f("TARIFA DE BAIXA", "2026-02-30")).dataReferenciaBaixa).toBe("");
+    expect(apresentacaoBoleto(b, f("TARIFA DE BAIXA", "2026-12-08", 0)).dataReferenciaBaixa).toBe(
+      "",
+    );
+    expect(apresentacaoBoleto(b).dataReferenciaBaixa).toBe("");
+  });
+}
+test("Sicoob: confirmação usa o dia local e não a solicitação ou atualização genérica", () => {
+  const b = {
+    banco: "sicoob",
+    status: "baixado",
+    data_emissao: "2026-11-17",
+    operacoes_sicoob: [
+      { id: "baixa", tipo: "baixar", estado: "confirmado", updated_at: "2026-12-09T01:00:00Z" },
+    ],
+  };
+  expect(apresentacaoBoleto(b)).toMatchObject({
+    dataReferenciaBaixa: "2026-12-08",
+    origemDataBaixa: "confirmacao",
+  });
+  for (const estado of ["solicitado", "enviado", "incerto", "rejeitado"])
+    expect(
+      apresentacaoBoleto({ ...b, operacoes_sicoob: [{ ...b.operacoes_sicoob[0], estado }] })
+        .dataReferenciaBaixa,
+    ).toBe("");
+  expect(
+    apresentacaoBoleto({
+      ...b,
+      operacoes_sicoob: [
+        { tipo: "baixar", estado: "confirmado", created_at: "2026-12-08T12:00:00Z" },
+      ],
+    }).dataReferenciaBaixa,
+  ).toBe("");
+});

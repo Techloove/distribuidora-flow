@@ -1000,6 +1000,18 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
                                   </span>
                                 )}
                               </div>
+                              {apresentacao.dataReferenciaBaixa && (
+                                <span
+                                  className="text-xs text-muted-foreground"
+                                  title={
+                                    apresentacao.origemDataBaixa === "tarifa"
+                                      ? "Data de referência pela tarifa de baixa/cancelamento importada do banco."
+                                      : "Data da confirmação de baixa registrada no sistema."
+                                  }
+                                >
+                                  {dataBr(apresentacao.dataReferenciaBaixa)}
+                                </span>
+                              )}
                               <IndicadoresCartorio apresentacao={apresentacao} />
                             </div>
                             {apresentacao.eventos.some(

@@ -1,5 +1,16 @@
 [
   {
+    "versao": "1.77.0",
+    "data": "2026-12-11",
+    "titulo": "Boletos: data de referência abaixo do status Baixado",
+    "motivo": "Exibir a referência de baixa dos boletos cancelados sem confundir solicitações com confirmações.",
+    "novidades": [
+      "Boletos baixados ou cancelados mostram a data abaixo do status quando existe tarifa de baixa/cancelamento identificada, para Sicredi e Sicoob.",
+      "No Sicoob, a confirmação de baixa registrada pode fornecer a data quando não há tarifa identificada. O aviso informa a origem da referência; sem fonte confiável, nenhuma data é presumida.",
+      "A apresentação reutiliza os dados já consultados e não altera cobranças, saldos ou situações bancárias. Não exige novo SQL."
+    ]
+  },
+  {
     "versao": "1.76.0",
     "data": "2026-12-10",
     "titulo": "Cartório e sustação: datas compactas e histórico permanente do título",

@@ -48,6 +48,22 @@ rows.boleto_ocorrencias_cartorio_398 = [
     boleto: { nosso_numero: rows.boletos[0].nosso_numero },
   },
 ];
+const baixado = {
+  ...rows.boletos[0],
+  id: "00000000-0000-4000-8000-000000000091",
+  conta_receber_id: "00000000-0000-4000-8000-000000000081",
+  nosso_numero: "600000139",
+  status: "baixado",
+  retorno: { situacao: "BAIXADO" },
+};
+rows.boletos.push(baixado);
+rows.sicredi_tarifas_api_280.push({
+  boleto_id: baixado.id,
+  data_lancamento: "2026-12-08",
+  centro_id: center,
+  tarifa_total: 1.02,
+  debitos: [{ descricao: "TARIFA DE BAIXA", valor: 1.02 }],
+});
 rows.vw_titulos_receber[0].status_efetivo = "vencido";
 (async () => {
   const browser = await chromium.launch({
@@ -160,6 +176,23 @@ rows.vw_titulos_receber[0].status_efetivo = "vencido";
       const errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
       await page.goto(base + "/boletos", { waitUntil: "networkidle" });
+      if (width < 640)
+        await page.getByRole("button", { name: "Mostrar filtros", exact: true }).click();
+      await page.getByRole("combobox", { name: "Situação do boleto", exact: true }).click();
+      await page
+        .locator('div[role="option"]')
+        .filter({ hasText: /^Todos$/ })
+        .click();
+      const baixa = page
+        .locator('td[data-label="Situação"]')
+        .filter({ has: page.getByText("Baixado", { exact: true }) });
+
+      await baixa.getByText("08/12/2026", { exact: true }).waitFor();
+      const posStatus = await baixa.getByText("Baixado", { exact: true }).boundingBox();
+      const posData = await baixa.getByText("08/12/2026", { exact: true }).boundingBox();
+      assert(posData.y >= posStatus.y + posStatus.height - 1, "data deve ficar abaixo de Baixado");
+      await baixa.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `/tmp/baixa-data-${width}.png` });
       const cell = page.locator('td[data-label="Situação"]').first();
       await cell.getByText("Cartório: 07/12/2026", { exact: true }).waitFor();
       await cell.getByText("Sustação: 08/12/2026", { exact: true }).waitFor();
