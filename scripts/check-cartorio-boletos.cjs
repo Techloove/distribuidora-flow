@@ -57,6 +57,17 @@ const baixado = {
   retorno: { situacao: "BAIXADO" },
 };
 rows.boletos.push(baixado);
+rows.boletos.push({
+  ...baixado,
+  id: "00000000-0000-4000-8000-000000000092",
+  nosso_numero: "600000140",
+  status: "registrado",
+  retorno: {
+    cancelamento_sicredi_pendente: true,
+    resposta_baixa: { _solicitado_em_sistema: "2026-12-11T12:00:00Z" },
+  },
+});
+
 rows.sicredi_tarifas_api_280.push({
   boleto_id: baixado.id,
   data_lancamento: "2026-12-08",
@@ -183,6 +194,10 @@ rows.vw_titulos_receber[0].status_efetivo = "vencido";
         .locator('div[role="option"]')
         .filter({ hasText: /^Todos$/ })
         .click();
+      const solicitado = page
+        .locator('td[data-label="Situação"]')
+        .filter({ has: page.getByText("Solicitado", { exact: true }) });
+      await solicitado.getByText("11/12/2026, 09:00:00", { exact: true }).waitFor();
       const baixa = page
         .locator('td[data-label="Situação"]')
         .filter({ has: page.getByText("Baixado", { exact: true }) });

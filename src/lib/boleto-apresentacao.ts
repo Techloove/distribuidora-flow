@@ -1,5 +1,9 @@
 import { tipoTarifaCartorio, tarifaBaixaIdentificada } from "./ocorrencias-cartorio";
-import { alteracoesVencimentoConfirmadas, dataBoleto } from "./boletos-lista";
+import {
+  alteracoesVencimentoConfirmadas,
+  dataBoleto,
+  cancelamentoBoletoPendente,
+} from "./boletos-lista";
 type Row = Record<string, unknown>;
 export type EventoBoleto = {
   id: string;
@@ -228,6 +232,14 @@ export function apresentacaoBoleto(b: Row, tarifas: TarifasApresentacao = {}) {
     eventos: [],
     alteracoes: [],
   };
+  const pendenteBaixa = cancelamentoBoletoPendente(b);
+  const solicitacao =
+    banco === "sicoob"
+      ? lista(b["operacoes_sicoob"]).find(
+          (e) => e["id"] === b["sicoob_pendente_316"] && e["tipo"] === "baixar",
+        )?.["created_at"]
+      : obj(obj(b["retorno"])["resposta_baixa"])["_solicitado_em_sistema"];
+  const baixaSolicitadaEm = pendenteBaixa && diaConfirmacao(solicitacao) ? String(solicitacao) : "";
   const datasConfirmadas = lista(b["operacoes_sicoob"])
     .filter((e) => banco === "sicoob" && e["tipo"] === "baixar" && e["estado"] === "confirmado")
     .map((e) => diaConfirmacao(e["updated_at"]))
@@ -276,6 +288,8 @@ export function apresentacaoBoleto(b: Row, tarifas: TarifasApresentacao = {}) {
   return {
     ...a,
     emCartorio,
+    baixaSolicitadaEm,
+    baixaPendente: pendenteBaixa,
     dataReferenciaBaixa,
     origemDataBaixa: dataReferenciaBaixa ? (a.dataTarifaBaixa ? "tarifa" : "confirmacao") : null,
     origemCartorio: emCartorio ? (a.emCartorio ? "banco" : "custas") : null,

@@ -1,5 +1,16 @@
 [
   {
+    "versao": "1.78.0",
+    "data": "2026-12-11",
+    "titulo": "Boletos: data e hora da solicitação de baixa pendente",
+    "motivo": "Distinguir solicitações pendentes de baixas confirmadas e informar quando a solicitação foi registrada.",
+    "novidades": [
+      "Boletos com baixa pendente mostram Solicitado e a data/hora disponível, no fuso de Brasília. A confirmação bancária encerra esse aviso.",
+      "Sicoob reutiliza o horário da operação pendente; Sicredi registra o horário das novas solicitações aceitas, preservando a resposta bancária. Registros antigos sem horário não recebem data presumida.",
+      "A ausência de tarifa não altera uma baixa já confirmada. Não exige novo SQL nem modifica saldos ou regras de confirmação."
+    ]
+  },
+  {
     "versao": "1.77.0",
     "data": "2026-12-11",
     "titulo": "Boletos: data de referência abaixo do status Baixado",

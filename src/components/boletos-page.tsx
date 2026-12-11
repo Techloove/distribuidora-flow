@@ -991,7 +991,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
                               <div className="flex flex-wrap items-center gap-1">
                                 <span className="inline-block rounded-full bg-muted px-2 py-1 text-xs font-medium">
                                   {cancelamentoBoletoPendente(b)
-                                    ? "Cancelamento solicitado"
+                                    ? "Solicitado"
                                     : (statusLabel[st] ?? st)}
                                 </span>
                                 {st !== "vencido" && boletoVencido(b) && (
@@ -1000,6 +1000,14 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
                                   </span>
                                 )}
                               </div>
+                              {apresentacao.baixaSolicitadaEm && (
+                                <span
+                                  className="text-xs text-muted-foreground"
+                                  title="Solicitação de baixa registrada; aguarda confirmação bancária."
+                                >
+                                  {dataHoraBr(apresentacao.baixaSolicitadaEm)}
+                                </span>
+                              )}
                               {apresentacao.dataReferenciaBaixa && (
                                 <span
                                   className="text-xs text-muted-foreground"

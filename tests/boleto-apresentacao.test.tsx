@@ -396,3 +396,33 @@ test("Sicoob: confirmação usa o dia local e não a solicitação ou atualizaç
     }).dataReferenciaBaixa,
   ).toBe("");
 });
+
+for (const banco of ["sicredi", "sicoob"]) {
+  test(`${banco}: data e hora somente para solicitação de baixa pendente`, () => {
+    const created_at = "2026-12-11T12:00:00Z";
+    const b = {
+      banco,
+      status: "registrado",
+      sicoob_pendente_316: "op",
+      retorno: {
+        cancelamento_sicredi_pendente: true,
+        resposta_baixa: { _solicitado_em_sistema: created_at },
+      },
+      operacoes_sicoob: [{ id: "op", tipo: "baixar", estado: "enviado", created_at }],
+    };
+    expect(apresentacaoBoleto(b).baixaSolicitadaEm).toBe(created_at);
+    for (const status of ["baixado", "cancelado", "liquidado"]) {
+      expect(apresentacaoBoleto({ ...b, status }).baixaSolicitadaEm).toBe("");
+    }
+    expect(
+      apresentacaoBoleto({
+        ...b,
+        retorno: { cancelamento_sicredi_pendente: true },
+        operacoes_sicoob: [],
+      }).baixaSolicitadaEm,
+    ).toBe("");
+    expect(
+      apresentacaoBoleto({ ...b, retorno: {}, sicoob_pendente_316: null }).baixaSolicitadaEm,
+    ).toBe("");
+  });
+}

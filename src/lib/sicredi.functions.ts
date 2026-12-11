@@ -850,7 +850,10 @@ export const sicrediBaixarBoleto = createServerFn({ method: "POST" })
     await serviceRpc("sicredi_registrar_pedido_baixa_281", {
       _actor: user.id,
       _boleto: data.boletoId,
-      _retorno: jsonPayload(txt),
+      _retorno: {
+        resposta_bancaria: jsonPayload(txt),
+        _solicitado_em_sistema: new Date().toISOString(),
+      },
     });
     return { ok: true, solicitado: true };
   });
