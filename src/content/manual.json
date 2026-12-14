@@ -154,6 +154,7 @@
     "modulos": ["/centros", "/produtos"],
     "passos": [
       "Em Lojas, confira nome, CNPJ e a categoria dos produtos da loja. Cada loja ativa usa uma categoria exclusiva para o estoque.",
+      "Para ordenar Produtos, clique no cabeçalho da coluna. Clique novamente para inverter a ordem. No celular, escolha o campo em Ordenar por e toque na seta. Use Descrição para ordenar pelo nome. Também é possível ordenar por custo de compra, custo médio, markup, preço de venda, estoque, estoque mínimo e quantidade comprada, conforme as colunas visíveis e suas permissões.",
       "Em Produtos, cadastre descrição, código, unidade, categoria e os demais dados exigidos.",
       "A categoria do produto deve corresponder à categoria configurada para sua loja. Após a fase271, o saldo fica no depósito principal dessa loja.",
       "Altere o preço normal em Produtos ou em Lojas → Produtos e preços. Após salvar, o mesmo preço é sincronizado nas duas telas e usado em novos itens de pedidos. Promoções podem aplicar um preço especial; descontos e disponibilidade continuam por loja.",

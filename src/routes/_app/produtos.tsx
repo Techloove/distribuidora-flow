@@ -33,7 +33,14 @@ export const Route = createFileRoute("/_app/produtos")({
 
 const fields: CrudField[] = [
   { name: "codigo", label: "Código", auto: true, inTable: true },
-  { name: "descricao", label: "Descrição", span: 2, inTable: true, required: true },
+  {
+    name: "descricao",
+    sortValue: (row) => String(row["descricao"] ?? ""),
+    label: "Descrição",
+    span: 2,
+    inTable: true,
+    required: true,
+  },
   {
     name: "categoria",
     label: "Loja",
@@ -75,6 +82,7 @@ const fields: CrudField[] = [
   },
   {
     name: "ultimo_custo",
+    sortValue: (row) => (row["ultimo_custo"] == null ? null : Number(row["ultimo_custo"])),
     currency: true,
     label: "Custo Compra",
     type: "number",
@@ -84,6 +92,7 @@ const fields: CrudField[] = [
   },
   {
     name: "custo_medio",
+    sortValue: (row) => (row["custo_medio"] == null ? null : Number(row["custo_medio"])),
     currency: true,
     label: "Custo Médio",
     type: "number",
@@ -93,6 +102,8 @@ const fields: CrudField[] = [
   },
   {
     name: "markup_percentual",
+    sortValue: (row) =>
+      row["markup_percentual"] == null ? null : Number(row["markup_percentual"]),
     label: "% Markup",
     type: "number",
     step: "0.01",
@@ -101,6 +112,7 @@ const fields: CrudField[] = [
   },
   {
     name: "preco_venda",
+    sortValue: (row) => (row["preco_venda"] == null ? null : Number(row["preco_venda"])),
     currency: true,
     label: "Preço Venda",
     type: "number",
@@ -122,6 +134,7 @@ const fields: CrudField[] = [
   { name: "prazo_fornecedor_dias", label: "Prazo do fornecedor (dias)", type: "number", step: "1" },
   {
     name: "estoque_atual",
+    sortValue: (row) => (row["estoque_atual"] == null ? null : Number(row["estoque_atual"])),
     label: "Estoque",
     type: "number",
     step: "0.001",
@@ -130,12 +143,20 @@ const fields: CrudField[] = [
   },
   {
     name: "estoque_minimo_calculado",
+    sortValue: (row) => (row["minimoOrdenacao"] == null ? null : Number(row["minimoOrdenacao"])),
     label: "Estoque mínimo",
     inTable: true,
     auto: true,
     virtual: true,
   },
-  { name: "comprado_qtd", label: "Comprado", inTable: true, auto: true, virtual: true },
+  {
+    name: "comprado_qtd",
+    sortValue: (row) => Number(row["quantidadeComprada"]),
+    label: "Comprado",
+    inTable: true,
+    auto: true,
+    virtual: true,
+  },
   {
     name: "permite_estoque_negativo",
     label: "Estoque Negativo",
@@ -292,6 +313,8 @@ function ProdutosPage() {
           ...r,
           promo_preco: promoBase > 0 ? promoBase : null,
           promo_fim: promoBase > 0 ? (p ? fmtDate(p["vigencia_fim"]) : "sem limite") : "—",
+          quantidadeComprada: comprado,
+          minimoOrdenacao: minimos.isError ? null : minimos.data?.get(String(r["id"])),
           comprado_qtd: comprado > 0 ? `C ${comprado}` : "—",
           estoque_minimo_calculado: minimos.isError
             ? "Indisponível"

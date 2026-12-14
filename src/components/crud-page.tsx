@@ -15,7 +15,17 @@ import { cn } from "@/lib/utils";
 import { lerPaginas } from "@/lib/paginacao";
 import { StatusBadge } from "@/components/status-badge";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Columns3, Loader2, Pencil, Plus, Printer, Trash2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Columns3,
+  Loader2,
+  Pencil,
+  Plus,
+  Printer,
+  Trash2,
+} from "lucide-react";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -46,7 +56,10 @@ import { useSupabaseAnalitico as useSupabase } from "@/lib/supabase-provider";
 export type FieldType =
   "text" | "email" | "number" | "date" | "select" | "checkbox" | "multicheck" | "ref";
 
+const collator = new Intl.Collator("pt-BR", { numeric: true, sensitivity: "base" });
+
 export type CrudField = {
+  sortValue?: (row: Row) => number | string | null;
   name: string;
   label: string;
   type?: FieldType;
@@ -646,6 +659,27 @@ export function CrudPage({
   const ocultasPadrao = fields.filter((f) => !f.inTable).map((f) => f.name);
   const colunasOcultas = colunasSalvas.data ?? ocultasPadrao;
   const tableFields = fields.filter((f) => !colunasOcultas.includes(f.name));
+  const sortable = tableFields.filter((field) => field.sortValue);
+  const [sort, setSort] = useState({ name: orderBy, desc: false });
+  const selected = sortable.find((field) => field.name === sort.name);
+  const active = selected ?? sortable[0];
+  const desc = !!selected && sort.desc;
+  const Direction = desc ? ArrowDown : ArrowUp;
+  const sortValue = active?.sortValue;
+  const orderedRows = useMemo(() => {
+    if (!sortValue) return rows;
+    return [...rows].sort((a, b) => {
+      const x = sortValue(a);
+      const y = sortValue(b);
+      if (x == null || y == null) return Number(x == null) - Number(y == null);
+      const diff =
+        typeof x === "number" && typeof y === "number"
+          ? x - y
+          : collator.compare(String(x), String(y));
+      return desc ? -diff : diff;
+    });
+  }, [rows, sortValue, desc]);
+
   function toggleColuna(name: string) {
     salvarColunas.mutate(
       colunasOcultas.includes(name)
@@ -807,6 +841,37 @@ export function CrudPage({
         </FilterBar>
       ) : null}
 
+      {active && (
+        <div className="no-print flex items-center gap-2 sm:hidden">
+          <label className="flex flex-1 items-center gap-2 text-sm">
+            Ordenar por
+            <select
+              className="h-11 flex-1 rounded-md border bg-background px-2"
+              value={active.name}
+              onChange={(e) => setSort({ name: e.target.value, desc: false })}
+            >
+              {sortable.map((field) => (
+                <option key={field.name} value={field.name}>
+                  {field.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Button
+            type="button"
+            variant="outline"
+            className="size-11"
+            aria-label={
+              desc
+                ? "Ordem decrescente, mudar para crescente"
+                : "Ordem crescente, mudar para decrescente"
+            }
+            onClick={() => setSort({ name: active.name, desc: !desc })}
+          >
+            <Direction className="size-4" />
+          </Button>
+        </div>
+      )}
       <p className="text-xs text-muted-foreground">{rows.length} registro(s)</p>
 
       {!canManage && !effectiveReadOnly ? (
@@ -848,13 +913,33 @@ export function CrudPage({
             <TableHeader>
               <TableRow>
                 {tableFields.map((f) => (
-                  <TableHead key={f.name}>{f.label}</TableHead>
+                  <TableHead
+                    key={f.name}
+                    aria-sort={active === f ? (desc ? "descending" : "ascending") : undefined}
+                  >
+                    {f.sortValue ? (
+                      <button
+                        type="button"
+                        className="flex items-center gap-1 text-left hover:text-primary"
+                        onClick={() => setSort({ name: f.name, desc: active === f && !desc })}
+                      >
+                        {f.label}
+                        {active === f ? (
+                          <Direction className="no-print size-3.5 shrink-0 text-primary" />
+                        ) : (
+                          <ArrowUpDown className="no-print size-3.5 shrink-0" />
+                        )}
+                      </button>
+                    ) : (
+                      f.label
+                    )}
+                  </TableHead>
                 ))}
                 <TableHead className="no-print w-24 text-right">Ações</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.map((row) => (
+              {orderedRows.map((row) => (
                 <TableRow key={String(row["id"])}>
                   {tableFields.map((f) => (
                     <TableCell key={f.name} data-label={f.label}>

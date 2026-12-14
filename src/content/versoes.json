@@ -1,5 +1,15 @@
 [
   {
+    "versao": "1.79.0",
+    "data": "2026-12-14",
+    "titulo": "Ordenação de produtos por nome, custos, markup, preço e quantidades no computador e no celular",
+    "motivo": "Facilitar a comparação de preços e quantidades dentro dos filtros aplicados.",
+    "novidades": [
+      "Clique no cabeçalho para ordenar e clique novamente para inverter a ordem.",
+      "No celular, escolha uma coluna visível em Ordenar por e toque na seta para mudar o sentido. As opções respeitam as permissões do usuário."
+    ]
+  },
+  {
     "versao": "1.78.0",
     "data": "2026-12-11",
     "titulo": "Boletos: data e hora da solicitação de baixa pendente",

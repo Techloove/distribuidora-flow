@@ -1,6 +1,6 @@
 # Manual do usuário — Caparaó System
 
-Versão 1.78.0 · 2026-12-11
+Versão 1.79.0 · 2026-12-14
 
 Este manual orienta o uso; não concede acesso aos módulos. Consulte a versão atual em Ajuda → Manual do usuário no sistema.
 
@@ -125,12 +125,13 @@ Cuidados:
 Entenda como a categoria liga os produtos ao estoque da loja.
 
 1. Em Lojas, confira nome, CNPJ e a categoria dos produtos da loja. Cada loja ativa usa uma categoria exclusiva para o estoque.
-2. Em Produtos, cadastre descrição, código, unidade, categoria e os demais dados exigidos.
-3. A categoria do produto deve corresponder à categoria configurada para sua loja. Após a fase271, o saldo fica no depósito principal dessa loja.
-4. Altere o preço normal em Produtos ou em Lojas → Produtos e preços. Após salvar, o mesmo preço é sincronizado nas duas telas e usado em novos itens de pedidos. Promoções podem aplicar um preço especial; descontos e disponibilidade continuam por loja.
-5. Você pode renomear a loja sem perder o vínculo do depósito, que usa o identificador do cadastro.
-6. Em Produtos, a coluna Estoque mínimo e o campo de consulta no cadastro mostram o mínimo calculado, sem edição manual, arredondado para cima em números inteiros (50,37 aparece como 51). O cálculo interno mantém a precisão. Com Todas as lojas, a coluna soma os mínimos das lojas permitidas para cada produto. O estoque mínimo é automático por loja: vendas líquidas dos últimos 90 dias ÷ 90 × 30 dias de cobertura. Em Lojas → Regras comerciais, financeiras e de estoque, altere separadamente o período da média e os dias de cobertura (1 a 3650). A fase379 inicia as lojas com 90/30 e não sobrescreve ajustes posteriores.
-7. Ao editar um produto, use as seções Dados gerais, Preços e estoque, Dados fiscais e Histórico. Os campos preenchidos permanecem ao trocar de seção; clique Salvar para gravar. O histórico tem botões Anterior e Próxima.
+2. Para ordenar Produtos, clique no cabeçalho da coluna. Clique novamente para inverter a ordem. No celular, escolha o campo em Ordenar por e toque na seta. Use Descrição para ordenar pelo nome. Também é possível ordenar por custo de compra, custo médio, markup, preço de venda, estoque, estoque mínimo e quantidade comprada, conforme as colunas visíveis e suas permissões.
+3. Em Produtos, cadastre descrição, código, unidade, categoria e os demais dados exigidos.
+4. A categoria do produto deve corresponder à categoria configurada para sua loja. Após a fase271, o saldo fica no depósito principal dessa loja.
+5. Altere o preço normal em Produtos ou em Lojas → Produtos e preços. Após salvar, o mesmo preço é sincronizado nas duas telas e usado em novos itens de pedidos. Promoções podem aplicar um preço especial; descontos e disponibilidade continuam por loja.
+6. Você pode renomear a loja sem perder o vínculo do depósito, que usa o identificador do cadastro.
+7. Em Produtos, a coluna Estoque mínimo e o campo de consulta no cadastro mostram o mínimo calculado, sem edição manual, arredondado para cima em números inteiros (50,37 aparece como 51). O cálculo interno mantém a precisão. Com Todas as lojas, a coluna soma os mínimos das lojas permitidas para cada produto. O estoque mínimo é automático por loja: vendas líquidas dos últimos 90 dias ÷ 90 × 30 dias de cobertura. Em Lojas → Regras comerciais, financeiras e de estoque, altere separadamente o período da média e os dias de cobertura (1 a 3650). A fase379 inicia as lojas com 90/30 e não sobrescreve ajustes posteriores.
+8. Ao editar um produto, use as seções Dados gerais, Preços e estoque, Dados fiscais e Histórico. Os campos preenchidos permanecem ao trocar de seção; clique Salvar para gravar. O histórico tem botões Anterior e Próxima.
 
 Cuidados:
 
@@ -627,6 +628,13 @@ Cuidados:
 ## Histórico de versões
 
 Notas preservadas desde a primeira versão numerada. Consulte as instruções atuais para operar o sistema.
+
+### v1.79.0 · 2026-12-14 · Ordenação de produtos por nome, custos, markup, preço e quantidades no computador e no celular
+
+Motivo da atualização: Facilitar a comparação de preços e quantidades dentro dos filtros aplicados.
+
+- Clique no cabeçalho para ordenar e clique novamente para inverter a ordem.
+- No celular, escolha uma coluna visível em Ordenar por e toque na seta para mudar o sentido. As opções respeitam as permissões do usuário.
 
 ### v1.78.0 · 2026-12-11 · Boletos: data e hora da solicitação de baixa pendente
 
