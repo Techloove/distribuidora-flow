@@ -1,3 +1,4 @@
+import { PainelAcoesBoleto } from "./painel-acoes-boleto";
 import { usePermissoesRotinas } from "@/lib/permissoes-rotinas";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -29,7 +30,7 @@ import type { InstrucaoSicoob } from "@/lib/sicoob-api";
 const nomes = {
   vencimento: "Alterar vencimento",
   baixar: "Cancelar cobrança bancária",
-  abatimento: "Desconto / abatimento",
+  abatimento: "Desconto e abatimento",
 };
 type Row = Record<string, unknown>;
 export function AcoesBoletoSicoob({ boleto, sandbox = false }: { boleto: Row; sandbox?: boolean }) {
@@ -165,35 +166,52 @@ export function AcoesBoletoSicoob({ boleto, sandbox = false }: { boleto: Row; sa
   }
   return (
     <>
-      <div className="flex flex-wrap gap-2">
-        {!sandbox && (
-          <Button size="sm" variant="secondary" disabled={busy} onClick={() => void acao(true)}>
-            {busy ? "Consultando Sicoob…" : "Consultar boleto no Sicoob"}
-          </Button>
-        )}
-        {sandbox && (
+      <PainelAcoesBoleto
+        banco={sandbox ? "Sicoob · teste" : "Sicoob"}
+        consulta={
           <>
             <Button size="sm" variant="outline" disabled={busy} onClick={() => void acao(true)}>
-              Consultar Sicoob
+              {busy ? "Consultando…" : "Consultar boleto"}
             </Button>
-            {["registrado", "liquidado"].includes(String(boleto["status"])) && (
+            {sandbox && ["registrado", "liquidado"].includes(String(boleto["status"])) && (
               <Button size="sm" variant="outline" disabled={busy} onClick={() => void imprimir()}>
                 PDF de teste
               </Button>
             )}
           </>
-        )}
-        {(["vencimento", "baixar", "abatimento"] as const).map((t) => (
-          <Button
-            key={t}
-            size="sm"
-            variant="outline"
-            disabled={busy || boleto["status"] !== "registrado" || (t !== "vencimento" && !admin)}
-            onClick={() => abrir(t)}
-          >
-            {nomes[t]}
-          </Button>
-        ))}
+        }
+        alteracoes={
+          boleto["status"] === "registrado" && (
+            <>
+              {(["vencimento", "abatimento"] as const).map((t) => (
+                <Button
+                  key={t}
+                  size="sm"
+                  variant="outline"
+                  disabled={busy || (t !== "vencimento" && !admin)}
+                  onClick={() => abrir(t)}
+                >
+                  {nomes[t]}
+                </Button>
+              ))}
+            </>
+          )
+        }
+        cancelamento={
+          boleto["status"] === "registrado" && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="text-destructive"
+              disabled={busy || !admin}
+              onClick={() => abrir("baixar")}
+            >
+              {nomes.baixar}
+            </Button>
+          )
+        }
+      />
+      <div className="mt-2 flex flex-wrap gap-2">
         {sandbox && Number((boleto["retorno"] as Row | null)?.["abatimento"] ?? 0) > 0 && (
           <p className="text-xs text-primary">
             Abatimento Sicoob confirmado: {brl((boleto["retorno"] as Row)["abatimento"])}

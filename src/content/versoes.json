@@ -1,5 +1,16 @@
 [
   {
+    "versao": "1.81.0",
+    "data": "2026-12-14",
+    "titulo": "Boletos: padronizar os painéis de ações Sicredi e Sicoob",
+    "motivo": "Tornar as ações equivalentes dos boletos fáceis de localizar nos dois bancos, distinguindo consulta, alteração e cancelamento.",
+    "novidades": [
+      "Sicredi e Sicoob compartilham a organização em Consulta, Alterações do boleto e Cancelamento da cobrança. As ações equivalentes usam Consultar boleto, Alterar vencimento, Desconto e abatimento e Cancelar cobrança bancária.",
+      "A consulta por ícone foi substituída por botão com texto no painel. O Sicoob não exibe mais duas entradas de consulta na mesma linha; documentos e financeiro ficam separados. O layout permite quebra dos botões em telas pequenas.",
+      "Permissões, situações permitidas, confirmações e transportes bancários são preservados. Recursos específicos de cada integração continuam disponíveis. Abrir o painel não dispara novas consultas bancárias; não exige SQL."
+    ]
+  },
+  {
     "versao": "1.80.1",
     "data": "2026-12-14",
     "titulo": "Boletos: esclarecer cancelamento bancário e recebimento",

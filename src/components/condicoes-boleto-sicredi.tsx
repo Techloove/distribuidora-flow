@@ -136,7 +136,9 @@ export function CondicoesBoletoSicredi({ boleto }: { boleto: Record<string, unkn
       >
         {boleto["condicoes_pendente_292"]
           ? "Desconto/abatimento pendente"
-          : "Desconto e abatimento"}
+          : boleto["status"] === "registrado"
+            ? "Desconto e abatimento"
+            : "Consultar descontos e abatimento"}
       </Button>
       <Dialog
         open={open}

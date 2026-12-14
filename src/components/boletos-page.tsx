@@ -1,3 +1,4 @@
+import { PainelAcoesBoleto } from "./painel-acoes-boleto";
 import { IndicadoresCartorio } from "@/components/indicadores-cartorio";
 import { ConferirValoresSicredi } from "@/components/conferir-valores-sicredi";
 import { indexarPrimeiro } from "@/lib/indices-listas";
@@ -24,7 +25,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Copy, Loader2, Printer, RefreshCw } from "lucide-react";
+import { Copy, Loader2, Printer } from "lucide-react";
 import { Fragment, useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -1207,6 +1208,64 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
                                   ))}
                                 </div>
                               )}
+                              {canFinance && b["banco"] === "sicredi" && b["canal"] === "api" && (
+                                <PainelAcoesBoleto
+                                  banco="Sicredi"
+                                  consulta={
+                                    <>
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        title="Consultar situação no Sicredi"
+                                        disabled={consultar.isPending || !b["nosso_numero"]}
+                                        onClick={() => consultar.mutate(b)}
+                                      >
+                                        {consultar.isPending ? "Consultando…" : "Consultar boleto"}
+                                      </Button>
+                                      <ConferirValoresSicredi boletoId={id} />
+                                      {st !== "registrado" && <CondicoesBoletoSicredi boleto={b} />}
+                                    </>
+                                  }
+                                  alteracoes={
+                                    st === "registrado" && (
+                                      <>
+                                        <AlterarVencimentoBoleto boleto={b} />
+                                        <CondicoesBoletoSicredi boleto={b} />
+                                      </>
+                                    )
+                                  }
+                                  cancelamento={
+                                    canFinance &&
+                                    b["banco"] === "sicredi" &&
+                                    b["canal"] === "api" &&
+                                    st === "registrado" &&
+                                    roles.includes("admin") && (
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        className="text-destructive"
+                                        disabled={
+                                          !b["nosso_numero"] ||
+                                          baixar.isPending ||
+                                          cancelamentoBoletoPendente(b)
+                                        }
+                                        onClick={() => {
+                                          setMotivoBaixa(
+                                            String(b["ajuste_pedido_motivo_285"] ?? ""),
+                                          );
+                                          setCancelarBoleto(b);
+                                        }}
+                                      >
+                                        Cancelar cobrança bancária
+                                      </Button>
+                                    )
+                                  }
+                                />
+                              )}
+                              <AcoesBoletoSicoob boleto={b} />
+                              <p className="mb-2 mt-4 text-xs font-medium text-muted-foreground">
+                                Documentos e financeiro
+                              </p>
                               <div className="flex flex-wrap items-center gap-2">
                                 {(st === "liquidado" || !!tarifaApi || !!financeiro) &&
                                   b["banco"] === "sicredi" &&
@@ -1214,12 +1273,6 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
                                   canFinance && (
                                     <LiquidacaoSicredi key={String(b["id"])} boleto={b} />
                                   )}
-                                <AlterarVencimentoBoleto boleto={b} />
-                                {canFinance && b["banco"] === "sicredi" && b["canal"] === "api" && (
-                                  <ConferirValoresSicredi boletoId={id} />
-                                )}
-                                <CondicoesBoletoSicredi boleto={b} />
-                                <AcoesBoletoSicoob boleto={b} />
                                 {b["banco"] === "sicoob" &&
                                 ["erro", "pendente", "em_processamento"].includes(
                                   String(b["status"]),
@@ -1239,11 +1292,12 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
                                 {b["linha_digitavel"] ? (
                                   <Button
                                     size="sm"
-                                    variant="ghost"
+                                    variant="outline"
                                     title="Copiar linha digitável"
                                     onClick={() => copiar(b["linha_digitavel"])}
                                   >
                                     <Copy className="size-4" />
+                                    Copiar linha digitável
                                   </Button>
                                 ) : null}
                                 {b["canal"] === "api" &&
@@ -1276,43 +1330,8 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
                                         para consultar ou alterar.
                                       </span>
                                     )}
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      title="Consultar situação no banco"
-                                      disabled={consultar.isPending || !b["nosso_numero"]}
-                                      onClick={() => consultar.mutate(b)}
-                                    >
-                                      <RefreshCw className="size-4" />
-                                    </Button>
                                   </>
                                 ) : null}
-                                <div className="ml-auto border-l pl-4">
-                                  {canFinance &&
-                                    b["banco"] === "sicredi" &&
-                                    b["canal"] === "api" &&
-                                    st === "registrado" &&
-                                    roles.includes("admin") && (
-                                      <Button
-                                        size="sm"
-                                        variant="outline"
-                                        className="text-destructive"
-                                        disabled={
-                                          !b["nosso_numero"] ||
-                                          baixar.isPending ||
-                                          cancelamentoBoletoPendente(b)
-                                        }
-                                        onClick={() => {
-                                          setMotivoBaixa(
-                                            String(b["ajuste_pedido_motivo_285"] ?? ""),
-                                          );
-                                          setCancelarBoleto(b);
-                                        }}
-                                      >
-                                        Cancelar cobrança bancária
-                                      </Button>
-                                    )}
-                                </div>
                               </div>
                             </TableCell>
                           </TableRow>
