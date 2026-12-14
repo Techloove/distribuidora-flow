@@ -1,3 +1,4 @@
+import { acompanharBoleto } from "./server-acompanhamento-boleto";
 import { prepararPdfSicrediParaImpressao } from "./sicredi-impressao-pdf";
 import { validarModalidadeSicredi, pixSicredi } from "./sicredi-hibrido";
 import {
@@ -699,7 +700,7 @@ async function lerSituacaoBancoSicredi(c: Conf, tk: string, nossoNumero: string)
   }
   if (!json || typeof json !== "object" || Array.isArray(json))
     throw new Error("Sicredi retornou uma consulta inválida.");
-  return { txt, json: json as Record<string, unknown> };
+  return { txt, http: res.status, json: json as Record<string, unknown> };
 }
 
 /** Conferência somente leitura: não chama baixa, sincronização ou liquidação. */
@@ -746,7 +747,7 @@ export const sicrediConsultarBoleto = createServerFn({ method: "POST" })
     const c = await conf();
     conferirConvenio(boleto, c);
     const tk = await token(c);
-    const { txt, json } = await lerSituacaoBancoSicredi(c, tk, nossoNumero);
+    const { txt, json, http } = await lerSituacaoBancoSicredi(c, tk, nossoNumero);
     if (
       boleto["vencimento_solicitacao_id"] &&
       vencimentoDoBanco(json["dataVencimento"]) === boleto["vencimento_solicitado"]
@@ -762,6 +763,8 @@ export const sicrediConsultarBoleto = createServerFn({ method: "POST" })
     const situacao = estado.situacao.toLowerCase();
     if (!situacao)
       throw new Error("Sicredi não informou uma situação válida. Nenhuma baixa foi registrada.");
+    if (c.ambiente !== "homologacao")
+      await acompanharBoleto(data.boletoId, "Consulta individual", http, situacao);
     const { liquidado, baixado } = estado;
     if (liquidado) {
       if (c.ambiente === "homologacao")
@@ -783,7 +786,11 @@ export const sicrediConsultarBoleto = createServerFn({ method: "POST" })
         _status: baixado ? "baixado" : "registrado",
         _retorno:
           !baixado && cancelamentoBoletoPendente(boleto)
-            ? { ...json, cancelamento_sicredi_pendente: true }
+            ? {
+                ...json,
+                cancelamento_sicredi_pendente: true,
+                resposta_baixa: (boleto["retorno"] as Record<string, unknown>)["resposta_baixa"],
+              }
             : jsonPayload(txt),
       });
     }
@@ -842,6 +849,7 @@ export const sicrediBaixarBoleto = createServerFn({ method: "POST" })
       `${c.base}/cobranca/boleto/v1/boletos/${encodeURIComponent(nossoNumero)}/baixa`,
       { method: "PATCH", headers: headersInstrucao(c, tk), body: JSON.stringify({}) },
     );
+    if (c.ambiente !== "homologacao") await acompanharBoleto(data.boletoId, "baixar", res.status);
     const txt = await res.text();
     if (!res.ok)
       throw new Error(
@@ -998,6 +1006,8 @@ export const sicrediAlterarVencimento = createServerFn({ method: "POST" })
           "Resposta do banco indisponível. Confira a alteração pela consulta; não reenvie a solicitação.",
       };
     }
+    if (c.ambiente !== "homologacao")
+      await acompanharBoleto(data.boletoId, "vencimento", response.status);
     if (!response.ok) {
       const uncertain = response.status >= 500 || response.status === 408;
       await serviceRpc("sicredi_finalizar_vencimento", {
@@ -1146,6 +1156,8 @@ export const sicrediAlterarCondicoes = createServerFn({ method: "POST" })
           "Resposta indisponível. A solicitação permanece pendente; confira no Sicredi, sem reenviar.",
       };
     }
+    if (c.ambiente !== "homologacao")
+      await acompanharBoleto(data.boletoId, data.instrucao.tipo, response.status);
     const txt = await response.text();
     // Só 202 significa comando recebido segundo o manual. Respostas inesperadas permanecem incertas.
     const rejeitado = [400, 401, 403, 404, 422].includes(response.status);

@@ -2,7 +2,7 @@ import { PainelAcoesBoleto } from "./painel-acoes-boleto";
 import { IndicadoresCartorio } from "@/components/indicadores-cartorio";
 import { ConferirValoresSicredi } from "@/components/conferir-valores-sicredi";
 import { indexarPrimeiro } from "@/lib/indices-listas";
-import { apresentacaoBoleto } from "@/lib/boleto-apresentacao";
+import { apresentacaoBoleto, avisoPendencia } from "@/lib/boleto-apresentacao";
 import { HistoricoBoleto } from "./historico-boleto";
 import { resumoTarifasSicoob } from "@/lib/sicoob-tarifas";
 import { SicoobAutomatico } from "./sicoob-automatico";
@@ -26,7 +26,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Copy, Loader2, Printer } from "lucide-react";
-import { Fragment, useCallback, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { brl, dataBr, dataHoraBr } from "@/lib/formatacao";
@@ -99,6 +99,11 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
   );
   const [cancelarBoleto, setCancelarBoleto] = useState<Row | null>(null);
   const [motivoBaixa, setMotivoBaixa] = useState("");
+  const [relogio, setRelogio] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setRelogio(Date.now()), 60000);
+    return () => clearInterval(timer);
+  }, []);
   const [expandido, setExpandido] = useState<string | null>(null);
   const setF = (k: string, v: string) => setFiltros((s) => ({ ...s, [k]: v }));
 
@@ -796,6 +801,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
                       sicredi: tarifasApi.data?.get(id)?.itens ?? [],
                       sicoob: tarifasSicoob.data?.get(id) ?? [],
                     });
+                    const pendencia = avisoPendencia(b, apresentacao, relogio);
                     const alteracoes = apresentacao.alteracoes;
                     const alteracao = alteracoes[0];
                     const valorAbatimento = apresentacao.abatimento;
@@ -1129,13 +1135,9 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
                               )}
                               <IndicadoresCartorio apresentacao={apresentacao} />
                             </div>
-                            {apresentacao.eventos.some(
-                              (e) =>
-                                ["solicitado", "enviado", "incerto"].includes(e.estado) &&
-                                e.tipo !== "emissao",
-                            ) && (
+                            {pendencia && (
                               <span className="block text-xs text-amber-700">
-                                Há solicitação aguardando confirmação · ver histórico
+                                {pendencia} · ver histórico
                               </span>
                             )}
                             {["erro", "em_processamento"].includes(st) && b["erro"] ? (
@@ -1233,6 +1235,8 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
                                 </div>
                               )}
                               <HistoricoBoleto
+                                boletoId={id}
+                                api={b["canal"] === "api" && b["ambiente"] === "producao"}
                                 eventos={apresentacao.eventos}
                                 banco={apresentacao.nome}
                               />

@@ -311,3 +311,22 @@ export const estadosEventoBoleto: Record<string, string> = {
   rejeitado: "Recusada",
   encerrado: "Encerrada",
 };
+
+export function avisoPendencia(b: Row, a: ReturnType<typeof apresentacaoBoleto>, agora: number) {
+  if (!["registrado", "em_processamento"].includes(String(b["status"]))) return "";
+  const ids = [
+    b["sicoob_pendente_316"],
+    b["vencimento_solicitacao_id"],
+    b["condicoes_pendente_292"],
+  ].filter(Boolean);
+  const e = a.eventos.find(
+    (item) =>
+      ids.includes(item.id) &&
+      ["pendente", "solicitado", "enviado", "incerto"].includes(item.estado),
+  );
+  if (!a.baixaPendente && !e && !ids.length) return "";
+  const inicio = Date.parse(a.baixaSolicitadaEm || e?.criadoEm || "");
+  return agora - inicio >= 30 * 60_000
+    ? "Sem confirmação há 30 min ou mais. Consulte o banco antes de repetir"
+    : "Há solicitação aguardando confirmação";
+}

@@ -113,6 +113,7 @@ function backend(o: Options = {}) {
       headers: new Headers(init?.headers),
     });
     let out: unknown = [];
+    if (p.endsWith("/boleto_acompanhamento_399")) return new Response(null, { status: 201 });
     if (p.endsWith("/saas_acesso_330")) out = true;
     else if (p === "/auth/v1/user") out = { id };
     else if (p.endsWith("/profiles")) out = [{ ativo: true }];
@@ -556,8 +557,13 @@ test("cancelamento envia pedido de baixa e preserva registrado até confirmaçã
   const sync = calls.find((c) => c.path.endsWith("/sicredi_registrar_pedido_baixa_281"));
   expect(sync?.body["_status"]).toBeUndefined();
   expect(sync?.body["_retorno"]).toMatchObject({
-    statusComando: "MOVIMENTO_ENVIADO",
-    tipoMensagem: "BAIXA",
+    _solicitado_em_sistema: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+    resposta_bancaria: { statusComando: "MOVIMENTO_ENVIADO", tipoMensagem: "BAIXA" },
+  });
+  expect(calls.find((c) => c.path.endsWith("/boleto_acompanhamento_399"))?.body).toMatchObject({
+    boleto_id: id,
+    evento: "baixar",
+    http: 202,
   });
   expect(calls.some((c) => /receber_titulo|liquidar_api|lancar_movimento/.test(c.path))).toBe(
     false,

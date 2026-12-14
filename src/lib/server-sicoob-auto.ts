@@ -1,3 +1,4 @@
+import { ocorrenciasSicoob } from "./ocorrencias-sicoob";
 import { consultarEmissaoPendenteSicoob } from "./sicoob-confirmacao-emissao";
 import { clienteSicoob, type CertificadoSicoob } from "./server-sicoob-http";
 import { condicoesSicoob, type SicoobConfig } from "./sicoob-api";
@@ -26,12 +27,14 @@ export function diagnosticoPagamentoSicoob(raw: Record<string, unknown>) {
     if (typeof v === "number" && Number.isFinite(v)) out[k] = v;
     if (typeof v === "string" && v.length <= 40 && /^[0-9T:+., Z/-]+$/.test(v)) out[k] = v;
   }
+  const eventos = ocorrenciasSicoob(raw);
   // Apenas nomes dos demais campos: permite identificar o schema sem copiar dados pessoais.
   return {
     campos: Object.keys(raw)
       .filter((k) => /^[a-zA-Z][a-zA-Z0-9]{0,60}$/.test(k))
       .slice(0, 100),
     valores: out,
+    ...(eventos ? { ocorrencias399: eventos } : {}),
   };
 }
 export async function executarSicoobAutomatico(

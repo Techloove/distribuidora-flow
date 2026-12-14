@@ -426,3 +426,38 @@ for (const banco of ["sicredi", "sicoob"]) {
     ).toBe("");
   });
 }
+
+import { avisoPendencia } from "../src/lib/boleto-apresentacao";
+import { ocorrenciasSicoob } from "../src/lib/ocorrencias-sicoob";
+test("399: aviso somente enquanto houver baixa pendente, a partir de 30 minutos", () => {
+  for (const b of [
+    {
+      banco: "sicoob",
+      status: "registrado",
+      sicoob_pendente_316: "op",
+      operacoes_sicoob: [{ ...op, tipo: "baixar", estado: "enviado" }],
+    },
+    {
+      banco: "sicredi",
+      status: "registrado",
+      retorno: {
+        cancelamento_sicredi_pendente: true,
+        resposta_baixa: { _solicitado_em_sistema: dia },
+      },
+    },
+  ]) {
+    const a = apresentacaoBoleto(b);
+    expect(avisoPendencia(b, a, Date.parse(dia) + 1799999)).not.toContain("30 min");
+    expect(avisoPendencia(b, a, Date.parse(dia) + 1800000)).toContain("30 min");
+    expect(avisoPendencia({ ...b, status: "baixado" }, a, Date.parse(dia) + 1800001)).toBe("");
+  }
+});
+test("399: não copia dados do pagador nem transforma histórico em confirmação", () => {
+  const evento = { dataMovimento: "2026-12-14", descricao: "Pedido de baixa", pagador: "privado" };
+  const itens = ocorrenciasSicoob({
+    listaHistorico: [evento, evento, { descricao: "PIX 12345678" }],
+  });
+  expect(itens?.[0]).toEqual({ data: "2026-12-14", descricao: "Pedido de baixa" });
+  expect(itens?.length).toBe(2);
+  expect(JSON.stringify(itens)).not.toMatch(/privado|12345678/);
+});

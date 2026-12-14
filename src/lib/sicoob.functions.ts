@@ -1,3 +1,4 @@
+import { acompanharBoleto } from "./server-acompanhamento-boleto";
 import { incluirCondicoesPdfSicoob } from "./sicoob-impressao-pdf";
 import { confirmarRespostaEmissaoSicoob } from "./sicoob-confirmacao-emissao";
 import { consultarPagadorSicoob } from "./sicoob-consulta";
@@ -403,6 +404,7 @@ async function consultarContexto(
     _boleto: uuid(d.boletoId),
     _banco: c,
   });
+  if (!d.sandbox) await acompanharBoleto(d.boletoId, "Consulta individual", 200, c.situacao, raw);
   return { condicoes: c, ...resultado };
 }
 export const sicoobConsultarBoleto = createServerFn({ method: "POST" })
@@ -484,6 +486,7 @@ export const sicoobAlterarBoleto = createServerFn({ method: "POST" })
         d.instrucao.tipo === "baixar" ? "POST" : "PATCH",
         i.body,
       );
+      if (!d.sandbox) await acompanharBoleto(d.boletoId, d.instrucao.tipo, r.status);
       if (r.status !== 204) {
         const recusado = [400, 401, 403, 404, 405, 406, 422].includes(r.status);
         await rpc("sicoob_estado_operacao_316", {
