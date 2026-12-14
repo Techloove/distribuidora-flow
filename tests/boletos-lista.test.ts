@@ -4,6 +4,7 @@ import {
   dataBoleto,
   tarifaLiquiBoleto,
   filtrarBoletos,
+  opcoesPedidoBoletos,
   filtrosIniciaisBoletos,
   boletoCancelado,
   periodoBoletosInvalido,
@@ -283,4 +284,97 @@ test("tarifa LIQUI individual não depende do extrato agrupado nem vira tarifa S
     expect(tarifaLiquiBoleto({ ...boleto, sicoob_recebimento_359: { tarifa } })).toBeNull();
   }
   expect(tarifaLiquiBoleto({ ...boleto, sicoob_recebimento_359: { tarifa: 0 } })).toBe(0);
+});
+
+test("filtros comerciais usam o pedido, combinam com banco/datas/situação e não adotam o cadastro atual do cliente", () => {
+  const pedidos = [
+    {
+      id: "a",
+      banco: "sicredi",
+      cliente_id: "mesmo-cliente",
+      status: "registrado",
+      valor: 100,
+      vencimento: "2026-12-20",
+      data_emissao: "2026-12-01",
+      pedidos: {
+        representante_id: "r1",
+        rota_id: "rota1",
+        forma_pagamento_id: "f1",
+        data_pedido: "2026-11-30",
+      },
+    },
+    {
+      id: "b",
+      banco: "sicoob",
+      cliente_id: "mesmo-cliente",
+      status: "liquidado",
+      valor: 200,
+      vencimento: "2026-12-20",
+      data_emissao: "2026-12-01",
+      pedidos: {
+        representante_id: "r2",
+        rota_id: "rota2",
+        forma_pagamento_id: "f2",
+        data_pedido: "2026-12-01",
+      },
+    },
+    { id: "c", representante_id: "r1", status: "registrado", valor: 300, pedidos: null },
+    { id: "d", status: "registrado", valor: 400 },
+  ];
+  expect(filtrarBoletos(pedidos, {}, nome)).toHaveLength(4);
+  for (const [representante, id] of [
+    ["r1", "a"],
+    ["r2", "b"],
+  ]) {
+    expect(filtrarBoletos(pedidos, { representante }, nome).map((b) => b.id)).toEqual([id]);
+  }
+  expect(
+    filtrarBoletos(
+      pedidos,
+      {
+        representante: "r1",
+        rota: "rota1",
+        forma: "f1",
+        pedido_de: "2026-11-30",
+        pedido_ate: "2026-11-30",
+        status: "registrado",
+        emissao_de: "2026-12-01",
+      },
+      nome,
+    ).map((b) => b.id),
+  ).toEqual(["a"]);
+  expect(filtrarBoletos(pedidos, { representante: "r1", rota: "rota2" }, nome)).toEqual([]);
+  expect(filtrarBoletos(pedidos, { representante: "r1", status: "liquidado" }, nome)).toEqual([]);
+  expect(filtrarBoletos(pedidos, { pedido_de: "2026-12-01" }, nome).map((b) => b.id)).toEqual([
+    "b",
+  ]);
+  expect(
+    filtrarBoletos(pedidos, { pedido_de: "2026-12-02", pedido_ate: "2026-12-01" }, nome),
+  ).toEqual([]);
+});
+
+test("opções comerciais usam só relações disponíveis, sem duplicar por parcela nem exibir UUID como nome", () => {
+  const a = {
+    pedidos: {
+      representante_id: "r1",
+      representantes: { nome: "ANA" },
+      rota_id: "rt1",
+      rotas: { nome: "CENTRO" },
+      forma_pagamento_id: "f1",
+      formas_pagamento: { nome: "BOLETO" },
+    },
+  };
+  const rows = [
+    a,
+    a,
+    { pedidos: { representante_id: "r2", representantes: { nome: "BRUNO" } } },
+    { pedidos: { representante_id: "oculto", representantes: null } },
+    { pedidos: null },
+  ];
+  expect(opcoesPedidoBoletos(rows, "representante")).toEqual([
+    { value: "r1", label: "ANA" },
+    { value: "r2", label: "BRUNO" },
+  ]);
+  expect(opcoesPedidoBoletos(rows, "rota")).toEqual([{ value: "rt1", label: "CENTRO" }]);
+  expect(opcoesPedidoBoletos(rows, "forma")).toEqual([{ value: "f1", label: "BOLETO" }]);
 });

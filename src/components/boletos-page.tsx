@@ -53,6 +53,7 @@ import {
 } from "@/components/ui/table";
 import {
   filtrarBoletos,
+  opcoesPedidoBoletos,
   valorRecebidoBoleto,
   tarifaLiquiBoleto,
   totalBoletosLiquidados,
@@ -144,7 +145,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
         let query = client!
           .from("boletos")
           .select(
-            "*,pedidos(status),alteracoes_vencimento:sicredi_boleto_alteracoes!sicredi_boleto_alteracoes_boleto_id_fkey(id,estado,vencimento_anterior,vencimento_novo,created_at,updated_at),historico_condicoes:sicredi_condicoes_historico_292!sicredi_condicoes_historico_292_boleto_id_fkey(id,tipo,estado,motivo,anterior,esperado,updated_at,created_at),operacoes_sicoob:sicoob_operacoes_316!sicoob_operacoes_316_boleto_id_fkey(id,tipo,estado,motivo,nota,anterior,esperado,created_at,updated_at)",
+            "*,pedidos(status,representante_id,rota_id,forma_pagamento_id,data_pedido,representantes(nome),rotas(nome),formas_pagamento(nome)),alteracoes_vencimento:sicredi_boleto_alteracoes!sicredi_boleto_alteracoes_boleto_id_fkey(id,estado,vencimento_anterior,vencimento_novo,created_at,updated_at),historico_condicoes:sicredi_condicoes_historico_292!sicredi_condicoes_historico_292_boleto_id_fkey(id,tipo,estado,motivo,anterior,esperado,updated_at,created_at),operacoes_sicoob:sicoob_operacoes_316!sicoob_operacoes_316_boleto_id_fkey(id,tipo,estado,motivo,nota,anterior,esperado,created_at,updated_at)",
           )
           // Homologação não pertence à carteira real. Preserva legados sem ambiente.
           .or("ambiente.is.null,ambiente.neq.homologacao")
@@ -207,6 +208,12 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
       .filter((c) => ids.has(String(c["id"])))
       .map((c) => ({ value: String(c["id"]), label: String(c["razao_social"]) }));
   }, [daLoja, clientes.data]);
+  const opcoesRepresentantes = useMemo(
+    () => opcoesPedidoBoletos(daLoja, "representante"),
+    [daLoja],
+  );
+  const opcoesRotas = useMemo(() => opcoesPedidoBoletos(daLoja, "rota"), [daLoja]);
+  const opcoesFormas = useMemo(() => opcoesPedidoBoletos(daLoja, "forma"), [daLoja]);
   const boletosResumo = useMemo(
     () =>
       filtrarBoletos(
@@ -552,6 +559,25 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
             allLabel="Todos os clientes da loja"
           />
           <FilterSelect
+            label="Representante"
+            value={filtros["representante"] ?? ""}
+            onChange={(v) => setF("representante", v)}
+            options={opcoesRepresentantes}
+            allLabel="Todos os representantes"
+          />
+          <FilterSelect
+            label="Rota do pedido"
+            value={filtros["rota"] ?? ""}
+            onChange={(v) => setF("rota", v)}
+            options={opcoesRotas}
+          />
+          <FilterSelect
+            label="Forma de pagamento do pedido"
+            value={filtros["forma"] ?? ""}
+            onChange={(v) => setF("forma", v)}
+            options={opcoesFormas}
+          />
+          <FilterSelect
             label="Situação do boleto"
             value={filtros["status"] ?? ""}
             onChange={(v) => setF("status", v)}
@@ -595,6 +621,18 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
             type="date"
             value={filtros["liquidacao_ate"] ?? ""}
             onChange={(v) => setF("liquidacao_ate", v)}
+          />
+          <FilterText
+            label="Data do pedido de"
+            type="date"
+            value={filtros["pedido_de"] ?? ""}
+            onChange={(v) => setF("pedido_de", v)}
+          />
+          <FilterText
+            label="Data do pedido até"
+            type="date"
+            value={filtros["pedido_ate"] ?? ""}
+            onChange={(v) => setF("pedido_ate", v)}
           />
           <FilterText
             label="Valor mínimo"
@@ -678,20 +716,21 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
           <h2 className="text-sm font-semibold">Boletos emitidos · {boletosFiltrados.length}</h2>
           {bancoLoja.data?.["banco"] === "sicoob" ? (
             <p className="text-xs text-muted-foreground">
-              Os cartões consideram loja, cliente, banco e períodos selecionados; a situação
-              selecionada filtra a listagem. Clique em um cartão para listar o grupo correspondente.
-              A consulta confirma a situação bancária do boleto Sicoob; confira recebimentos e
-              tarifas no financeiro antes de registrar a baixa financeira.
+              Os cartões consideram loja, cliente, banco, representante, rota, forma de pagamento e
+              períodos selecionados; a situação selecionada filtra a listagem. Clique em um cartão
+              para listar o grupo correspondente. A consulta confirma a situação bancária do boleto
+              Sicoob; confira recebimentos e tarifas no financeiro antes de registrar a baixa
+              financeira.
             </p>
           ) : (
             <p className="text-xs text-muted-foreground">
-              Os cartões consideram loja, cliente, banco e períodos selecionados; a situação
-              selecionada filtra a listagem. Clique em um cartão para listar o grupo correspondente.
-              Tarifas de emissão, alterações, desconto, abatimento, baixa/cancelamento e liquidação
-              informadas pelo banco chegam pela coleta automática, inclusive para boletos
-              encerrados. Configure conta e categoria por loja em Liquidação e tarifa para
-              contabilizar as despesas. Débitos sem identificação de tarifa ficam para conferência;
-              a ausência de informação não significa tarifa zero.
+              Os cartões consideram loja, cliente, banco, representante, rota, forma de pagamento e
+              períodos selecionados; a situação selecionada filtra a listagem. Clique em um cartão
+              para listar o grupo correspondente. Tarifas de emissão, alterações, desconto,
+              abatimento, baixa/cancelamento e liquidação informadas pelo banco chegam pela coleta
+              automática, inclusive para boletos encerrados. Configure conta e categoria por loja em
+              Liquidação e tarifa para contabilizar as despesas. Débitos sem identificação de tarifa
+              ficam para conferência; a ausência de informação não significa tarifa zero.
             </p>
           )}
 

@@ -58,6 +58,7 @@ const periodos = [
   ["vencimento", "de", "ate"],
   ["data_emissao", "emissao_de", "emissao_ate"],
   ["data_liquidacao", "liquidacao_de", "liquidacao_ate"],
+  ["data_pedido", "pedido_de", "pedido_ate"],
 ] as const;
 
 export function periodoBoletosInvalido(f: Filtros): boolean {
@@ -71,10 +72,47 @@ function normalizar(value: unknown) {
     .toLowerCase();
 }
 
+/** Usa exclusivamente o pedido visível pela relação do boleto, respeitando as políticas de leitura. */
+export function pedidoVinculadoBoleto(b: Row): Row {
+  const pedido = b["pedidos"];
+  return pedido && typeof pedido === "object" && !Array.isArray(pedido) ? (pedido as Row) : {};
+}
+
+export function opcoesPedidoBoletos(rows: Row[], campo: "representante" | "rota" | "forma") {
+  const relacao = { representante: "representantes", rota: "rotas", forma: "formas_pagamento" }[
+    campo
+  ];
+  const coluna = {
+    representante: "representante_id",
+    rota: "rota_id",
+    forma: "forma_pagamento_id",
+  }[campo];
+  const opcoes = new Map<string, string>();
+  for (const b of rows) {
+    const p = pedidoVinculadoBoleto(b);
+    const cadastro = p[relacao];
+    if (!cadastro || typeof cadastro !== "object" || Array.isArray(cadastro)) continue;
+    const id = String(p[coluna] ?? "");
+    const nome = String((cadastro as Row)["nome"] ?? "").trim();
+    if (id && nome) opcoes.set(id, nome);
+  }
+  return [...opcoes]
+    .map(([value, label]) => ({ value, label }))
+    .sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
+}
+
 export function filtrarBoletos(rows: Row[], f: Filtros, cliente: (id: unknown) => string): Row[] {
   if (periodoBoletosInvalido(f)) return [];
   const termo = normalizar(f["busca"]).trim();
   return rows.filter((b) => {
+    const pedido = pedidoVinculadoBoleto(b);
+    for (const [filtro, coluna] of [
+      ["representante", "representante_id"],
+      ["rota", "rota_id"],
+      ["forma", "forma_pagamento_id"],
+    ] as const) {
+      if (f[filtro] && String(pedido[coluna] ?? "") !== f[filtro]) return false;
+    }
     if (f["cliente"] && String(b["cliente_id"]) !== f["cliente"]) return false;
     if (f["status"] === "cancelados") {
       if (!boletoCancelado(b)) return false;
@@ -84,7 +122,7 @@ export function filtrarBoletos(rows: Row[], f: Filtros, cliente: (id: unknown) =
       return false;
     for (const [campo, de, ate] of periodos) {
       if (!f[de] && !f[ate]) continue;
-      const data = dataBoleto(b[campo]);
+      const data = dataBoleto(campo === "data_pedido" ? pedido[campo] : b[campo]);
       // Sem liquidação não pertence a nenhum intervalo de liquidação.
       if (!data || (f[de] && data < f[de]!) || (f[ate] && data > f[ate]!)) return false;
     }

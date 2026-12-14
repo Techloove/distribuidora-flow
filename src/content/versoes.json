@@ -1,5 +1,16 @@
 [
   {
+    "versao": "1.80.0",
+    "data": "2026-12-14",
+    "titulo": "Boletos: filtros por representante e dados do pedido",
+    "motivo": "Permitir consultar boletos pelos dados comerciais do pedido, principalmente pelo representante, mantendo os totais coerentes com os filtros.",
+    "novidades": [
+      "Boletos recebe filtros de Representante, Rota do pedido, Forma de pagamento do pedido e período da data do pedido, combináveis com os filtros financeiros existentes.",
+      "O filtro de representante utiliza o vínculo gravado no pedido, sem substituir pelo cadastro atual do cliente. Lista e cartões respeitam os filtros; as opções seguem a loja, a modalidade e os dados acessíveis.",
+      "As relações são lidas na consulta já existente, com paginação preservada e sem consultas adicionais por boleto. Limpar restaura os filtros iniciais. Não exige novo SQL."
+    ]
+  },
+  {
     "versao": "1.79.0",
     "data": "2026-12-14",
     "titulo": "Ordenação de produtos por nome, custos, markup, preço e quantidades no computador e no celular",
