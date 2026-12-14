@@ -452,13 +452,14 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Deseja realmente cancelar este boleto?</AlertDialogTitle>
+            <AlertDialogTitle>Cancelar cobrança bancária?</AlertDialogTitle>
             <AlertDialogDescription>
               Cliente: {cliName(cancelarBoleto?.["cliente_id"])} · Nosso número:{" "}
               {String(cancelarBoleto?.["nosso_numero"] ?? "")} · Valor:{" "}
               {brl(cancelarBoleto?.["valor"])}. O pedido de baixa será enviado ao Sicredi e precisa
-              de confirmação pela consulta bancária. Isso não cancela o pedido de venda nem quita a
-              conta a receber.
+              de confirmação pela consulta bancária. Isso não cancela o pedido de venda, não
+              registra pagamento e não quita a conta a receber. Se o cliente pagou diretamente à
+              empresa, registre o valor em Contas a Receber → Receber pagamento.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <Label htmlFor="motivo-baixa-boleto">Motivo obrigatório · administrador</Label>
@@ -485,7 +486,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
                 if (cancelarBoleto) baixar.mutate(cancelarBoleto);
               }}
             >
-              {baixar.isPending ? "Enviando…" : "Sim, solicitar cancelamento"}
+              {baixar.isPending ? "Enviando…" : "Sim, cancelar cobrança bancária"}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1308,7 +1309,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
                                           setCancelarBoleto(b);
                                         }}
                                       >
-                                        Cancelar boleto
+                                        Cancelar cobrança bancária
                                       </Button>
                                     )}
                                 </div>

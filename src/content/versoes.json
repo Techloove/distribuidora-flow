@@ -1,5 +1,16 @@
 [
   {
+    "versao": "1.80.1",
+    "data": "2026-12-14",
+    "titulo": "Boletos: esclarecer cancelamento bancário e recebimento",
+    "motivo": "Diferenciar o encerramento de um boleto no banco do registro de um pagamento no financeiro.",
+    "novidades": [
+      "Sicredi e Sicoob passam a usar Cancelar cobrança bancária nos botões e avisos. A confirmação explica que a ação não registra pagamento nem quita a dívida.",
+      "Contas a Receber usa Receber pagamento na ação individual e esclarece que o registro financeiro não cancela automaticamente um boleto vinculado.",
+      "Ajuste de apresentação e documentação, sem alterar permissões, chamadas bancárias, saldos ou regras de confirmação. Não exige novo SQL."
+    ]
+  },
+  {
     "versao": "1.80.0",
     "data": "2026-12-14",
     "titulo": "Boletos: filtros por representante e dados do pedido",

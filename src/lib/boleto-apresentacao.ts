@@ -40,7 +40,7 @@ function evento(r: Row, tipo = String(r["tipo"] ?? "")): EventoBoleto {
             abatimento: "Conceder abatimento",
             desconto: "Alterar desconto",
             data_desconto: "Alterar prazo do desconto",
-            baixar: "Baixa / cancelamento",
+            baixar: "Cancelamento da cobrança bancária",
           } as Record<string, string>
         )[tipo] ?? "Operação bancária"),
     estado:

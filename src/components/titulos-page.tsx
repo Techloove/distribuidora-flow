@@ -801,7 +801,7 @@ export function TitulosPage({
                       <Button
                         size="sm"
                         variant="outline"
-                        className="w-full"
+                        className="h-auto min-h-9 w-full whitespace-normal py-2"
                         disabled={
                           !canFinance || r["status"] === "pago" || r["status"] === "cancelado"
                         }
@@ -817,7 +817,7 @@ export function TitulosPage({
                           setDescontoBaixa("");
                         }}
                       >
-                        {config.baixaLabel}
+                        {isReceber ? "Receber pagamento" : config.baixaLabel}
                       </Button>
                       {(isReceber || podeEditarTitulo(r)) && (
                         <Popover>
@@ -895,10 +895,14 @@ export function TitulosPage({
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{config.baixaLabel} título</DialogTitle>
+            <DialogTitle>
+              {isReceber ? "Receber pagamento" : `${config.baixaLabel} título`}
+            </DialogTitle>
             <DialogDescription>
               Saldo atual {brl(target?.["saldo"])}. A baixa gera movimentação no banco/caixa
               escolhido e atualiza fluxo de caixa, DRE e relatórios.
+              {isReceber &&
+                " Registrar este pagamento não cancela automaticamente a cobrança bancária de um boleto vinculado."}
             </DialogDescription>
           </DialogHeader>
           <fieldset disabled={baixar.isPending} className="grid min-w-0 gap-4 sm:grid-cols-2">

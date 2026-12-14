@@ -28,7 +28,7 @@ import { brl, dataBr } from "@/lib/formatacao";
 import type { InstrucaoSicoob } from "@/lib/sicoob-api";
 const nomes = {
   vencimento: "Alterar vencimento",
-  baixar: "Baixar / cancelar boleto",
+  baixar: "Cancelar cobrança bancária",
   abatimento: "Desconto / abatimento",
 };
 type Row = Record<string, unknown>;
@@ -302,8 +302,9 @@ export function AcoesBoletoSicoob({ boleto, sandbox = false }: { boleto: Row; sa
                 )}
                 {tipo === "baixar" && (
                   <p className="rounded-lg border p-3 text-sm">
-                    Baixar cancela a cobrança bancária. O título a receber continua aberto até
-                    receber ou cancelar no financeiro.
+                    Esta ação solicita ao Sicoob o encerramento da cobrança bancária. Não registra
+                    pagamento nem quita a conta a receber. Se o cliente pagou diretamente à empresa,
+                    registre o valor em Contas a Receber → Receber pagamento.
                   </p>
                 )}
                 {pendente ? (
