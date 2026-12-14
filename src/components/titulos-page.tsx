@@ -11,7 +11,7 @@ import { NovoTituloDialog } from "@/components/novo-titulo-dialog";
 import { setCentro } from "@/lib/centro-store";
 import { getModalidade, nomesModalidade, setModalidade } from "@/lib/modalidade-store";
 import { CondicoesBoletoSicredi } from "@/components/condicoes-boleto-sicredi";
-import { lerPaginas } from "@/lib/paginacao";
+import { erroTempoConsulta, lerPaginas } from "@/lib/paginacao";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { dataBr } from "@/lib/formatacao";
 import { ContextoReferencia } from "@/components/contexto-referencia";
@@ -120,15 +120,28 @@ export function TitulosPage({
   const canFinance =
     roles.includes("admin") || roles.includes("gestor") || roles.includes("financeiro");
 
+  const isReceber = config.table === "contas_receber";
   const titulos = useQuery({
     queryKey: [...[config.view, "lista", session?.user.id, centroGlobal], getModalidade()],
     enabled: !!client && !!session && !lojasCarregando && !lojasErro,
-    queryFn: () =>
-      lerPaginas<Row>((inicio, fim) => {
-        let q = client!.from(config.view).select("*");
-        if (centroGlobal) q = q.eq("centro_id", centroGlobal);
-        return q.order("vencimento").order("id").range(inicio, fim);
-      }),
+    retry: (falhas, erro) => falhas < 1 && !(isReceber && erroTempoConsulta(erro)),
+    queryFn: ({ signal }) =>
+      lerPaginas<Row>(
+        (inicio, fim) => {
+          let q = client!
+            .from(config.view)
+            .select<string, Row>(
+              isReceber
+                ? "id,cliente_id,pedido_id,documento,parcela,valor,valor_pago,juros,multa,acrescimo,desconto,vencimento,data_pagamento,status,created_at,centro_id,data_emissao,forma_pagamento_id,conta_financeira_id,saldo,status_efetivo,venda_aprovada"
+                : "*",
+            );
+          if (centroGlobal) q = q.eq("centro_id", centroGlobal);
+          return q.order("vencimento").order("id").range(inicio, fim).abortSignal(signal);
+        },
+        isReceber ? 250 : 500,
+        100_000,
+        isReceber ? 75 : undefined,
+      ),
   });
 
   const partners = useQuery({
@@ -144,8 +157,6 @@ export function TitulosPage({
           .range(inicio, fim),
       ),
   });
-
-  const isReceber = config.table === "contas_receber";
 
   const contas = useQuery({
     queryKey: [...["contas_financeiras", "titulos"], getModalidade()],
@@ -640,10 +651,15 @@ export function TitulosPage({
           Ver todos {centroGlobal ? "desta loja" : "os títulos"}
         </Button>
       )}
-      <p className="text-xs text-muted-foreground">
-        {rows.length} de {(titulos.data ?? []).length} título(s) na loja/modalidade atual · saldo{" "}
-        {brl(totalFiltrado)}
-      </p>
+      {titulos.isSuccess &&
+        !lojasCarregando &&
+        !lojasErro &&
+        !(isReceber && filtros["boleto"] && !boletos.isSuccess) && (
+          <p className="text-xs text-muted-foreground">
+            {rows.length} de {(titulos.data ?? []).length} título(s) na loja/modalidade atual ·
+            saldo {brl(totalFiltrado)}
+          </p>
+        )}
       {isReceber && custasCartorio.isError && (
         <p role="status" className="text-sm text-destructive">
           Não foi possível conferir as custas de cartório dos títulos.
@@ -657,6 +673,18 @@ export function TitulosPage({
         {titulos.isLoading || lojasCarregando ? (
           <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
             <Loader2 className="size-4 animate-spin" /> Carregando...
+          </div>
+        ) : !lojasErro && titulos.isError && erroTempoConsulta(titulos.error) ? (
+          <div role="alert" className="flex flex-wrap items-center gap-3 p-6 text-sm">
+            A consulta demorou demais. Os títulos e o saldo estão indisponíveis.
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={titulos.isFetching}
+              onClick={() => void titulos.refetch()}
+            >
+              Tentar novamente
+            </Button>
           </div>
         ) : titulos.isError || lojasErro ? (
           <div className="p-6 text-sm text-destructive">

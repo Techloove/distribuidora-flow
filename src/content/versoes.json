@@ -1,5 +1,14 @@
 [
   {
+    "versao": "1.81.2",
+    "data": "2026-12-14",
+    "titulo": "Recuperação de consultas demoradas no Contas a Receber",
+    "motivo": "Uma consulta interrompida podia deixar a lista vazia com saldo de R$ 0,00.",
+    "novidades": [
+      "Contas a Receber retoma consultas demoradas em lotes menores e evita exibir saldo zero em caso de falha."
+    ]
+  },
+  {
     "versao": "1.81.1",
     "data": "2026-12-14",
     "titulo": "Boletos: reunir ações em uma barra compacta",

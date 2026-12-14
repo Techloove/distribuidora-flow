@@ -1,6 +1,6 @@
 # Manual do usuário — Caparaó System
 
-Versão 1.81.1 · 2026-12-14
+Versão 1.81.2 · 2026-12-14
 
 Este manual orienta o uso; não concede acesso aos módulos. Consulte a versão atual em Ajuda → Manual do usuário no sistema.
 
@@ -357,16 +357,17 @@ Acompanhe títulos, registre baixas e confira o caixa da loja.
 3. A subcategoria mostra somente as opções da categoria escolhida. Quando houver subcategorias ativas, selecione uma; se não houver, o lançamento usa a categoria principal. A classificação segue o cadastro de categorias de despesas ou receitas e continua sendo usada nos relatórios e na DRE.
 4. O valor aceita o padrão brasileiro, como 1.234,56. Para parcelar, expanda Parcelamento, marque Dividir em parcelas e informe quantidade e intervalo. A prévia mostra cada parcela com documento, vencimento e valor; mudanças no total, primeiro vencimento, quantidade ou intervalo atualizam a relação. Informe o documento como SN10: as parcelas aparecem na prévia e na lista como SN10/1, SN10/2 e assim por diante. Em parcelamentos maiores, use Anteriores e Próximas para conferir todas as parcelas. O rodapé mantém o total, primeiro e último vencimento e o ajuste de centavos na última parcela. Aguarde a confirmação do lançamento; se o servidor não confirmar a quantidade, atualize e confira a lista antes de tentar novamente. A forma de pagamento é escolhida na baixa; o cadastro da conta não solicita forma prevista.
 5. Não é necessário informar banco ao cadastrar a conta. O banco/caixa é escolhido na baixa individual ou em lote. São oferecidas contas da loja do título e contas compartilhadas; para baixar títulos de lojas diferentes, use uma conta compatível com todas ou faça as baixas separadamente por loja.
-6. Em Contas a Receber e Contas a Pagar, abra Opções → Editar dados do título para corrigir documento, emissão, vencimento, descrição e observações de uma parcela em aberto, sem pagamentos ou histórico de baixa. Nos lançamentos manuais, também é possível alterar valor e categoria. Nos títulos vinculados a pedido, compra ou acordo, valor e categoria são preservados e devem ser corrigidos na origem. Loja e parceiro não são alterados nessa opção. Em Contas a Receber, a edição fica indisponível quando existe boleto emitido ou em processamento, inclusive baixado/cancelado; use as ações próprias do boleto. O servidor revalida o bloqueio antes de salvar. Alterações são auditadas e uma edição desatualizada precisa ser reaberta. Nenhuma baixa ou movimentação financeira é criada ao editar.
-7. A lista de títulos exibe Emissão e Vencimento em dia/mês/ano, documentos e valores sem partir os números. Receber ou Pagar continua visível em cada linha. Em Contas a receber, use Opções para Histórico, Pix, Renegociar, Emitir boleto ou Reimprimir boleto e Alterar vencimento, conforme as permissões e o estado do título. No telefone, os dados continuam em cartões; tabelas largas permitem rolagem interna.
-8. Localize o título e confira cliente/fornecedor, vencimento, valor e o que já foi pago.
-9. Para registrar uma baixa, informe os dados exigidos, incluindo conta, valor e data, e confira o resultado.
-10. Acompanhe saldos em Caixa e bancos e concilie os movimentos com os documentos existentes.
-11. Use Dashboard financeiro, Fluxo de caixa, DRE e relatórios para acompanhar resultados e pendências.
-12. Registre os custos de rota no módulo correspondente para acompanhar a operação.
-13. Lançamentos manuais sem vínculo com venda aparecem em Todos no filtro de modalidade. Se lançou em outra loja ou está filtrando Estoque/Intermediação, use Ver lançamentos no aviso de confirmação para abrir a loja informada e a modalidade Todos.
-14. Ao receber ou pagar, confira Total atualizado: o saldo atual recebe somente os juros e a multa novos, menos o desconto informado. O valor da baixa acompanha esse total automaticamente. Se digitar um valor parcial, ele será mantido e a tela mostrará o saldo restante. Use Usar total atualizado para voltar à quitação integral.
-15. A aba Em aberto reúne todos os saldos pendentes, inclusive vencidos e parciais. Use Ver todos os títulos ou Ver todos desta loja para limpar os filtros da listagem e conferir também pagos e cancelados, respeitando a loja selecionada e suas permissões.
+6. Se a consulta de títulos em Contas a Receber demorar demais, o sistema tenta continuar em lotes menores. Se a demora persistir, use Tentar novamente sem perder os filtros. O saldo só aparece após a consulta completa.
+7. Em Contas a Receber e Contas a Pagar, abra Opções → Editar dados do título para corrigir documento, emissão, vencimento, descrição e observações de uma parcela em aberto, sem pagamentos ou histórico de baixa. Nos lançamentos manuais, também é possível alterar valor e categoria. Nos títulos vinculados a pedido, compra ou acordo, valor e categoria são preservados e devem ser corrigidos na origem. Loja e parceiro não são alterados nessa opção. Em Contas a Receber, a edição fica indisponível quando existe boleto emitido ou em processamento, inclusive baixado/cancelado; use as ações próprias do boleto. O servidor revalida o bloqueio antes de salvar. Alterações são auditadas e uma edição desatualizada precisa ser reaberta. Nenhuma baixa ou movimentação financeira é criada ao editar.
+8. A lista de títulos exibe Emissão e Vencimento em dia/mês/ano, documentos e valores sem partir os números. Receber ou Pagar continua visível em cada linha. Em Contas a receber, use Opções para Histórico, Pix, Renegociar, Emitir boleto ou Reimprimir boleto e Alterar vencimento, conforme as permissões e o estado do título. No telefone, os dados continuam em cartões; tabelas largas permitem rolagem interna.
+9. Localize o título e confira cliente/fornecedor, vencimento, valor e o que já foi pago.
+10. Para registrar uma baixa, informe os dados exigidos, incluindo conta, valor e data, e confira o resultado.
+11. Acompanhe saldos em Caixa e bancos e concilie os movimentos com os documentos existentes.
+12. Use Dashboard financeiro, Fluxo de caixa, DRE e relatórios para acompanhar resultados e pendências.
+13. Registre os custos de rota no módulo correspondente para acompanhar a operação.
+14. Lançamentos manuais sem vínculo com venda aparecem em Todos no filtro de modalidade. Se lançou em outra loja ou está filtrando Estoque/Intermediação, use Ver lançamentos no aviso de confirmação para abrir a loja informada e a modalidade Todos.
+15. Ao receber ou pagar, confira Total atualizado: o saldo atual recebe somente os juros e a multa novos, menos o desconto informado. O valor da baixa acompanha esse total automaticamente. Se digitar um valor parcial, ele será mantido e a tela mostrará o saldo restante. Use Usar total atualizado para voltar à quitação integral.
+16. A aba Em aberto reúne todos os saldos pendentes, inclusive vencidos e parciais. Use Ver todos os títulos ou Ver todos desta loja para limpar os filtros da listagem e conferir também pagos e cancelados, respeitando a loja selecionada e suas permissões.
 
 Cuidados:
 
@@ -631,6 +632,12 @@ Cuidados:
 ## Histórico de versões
 
 Notas preservadas desde a primeira versão numerada. Consulte as instruções atuais para operar o sistema.
+
+### v1.81.2 · 2026-12-14 · Recuperação de consultas demoradas no Contas a Receber
+
+Motivo da atualização: Uma consulta interrompida podia deixar a lista vazia com saldo de R$ 0,00.
+
+- Contas a Receber retoma consultas demoradas em lotes menores e evita exibir saldo zero em caso de falha.
 
 ### v1.81.1 · 2026-12-14 · Boletos: reunir ações em uma barra compacta
 
