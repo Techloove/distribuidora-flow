@@ -1,6 +1,6 @@
 import { PainelAcoesBoleto } from "./painel-acoes-boleto";
 import { usePermissoesRotinas } from "@/lib/permissoes-rotinas";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -33,7 +33,15 @@ const nomes = {
   abatimento: "Desconto e abatimento",
 };
 type Row = Record<string, unknown>;
-export function AcoesBoletoSicoob({ boleto, sandbox = false }: { boleto: Row; sandbox?: boolean }) {
+export function AcoesBoletoSicoob({
+  boleto,
+  sandbox = false,
+  documentos,
+}: {
+  boleto: Row;
+  sandbox?: boolean;
+  documentos?: ReactNode;
+}) {
   const permissoes = usePermissoesRotinas();
   const { client, session, roles } = useSupabase(),
     qc = useQueryClient(),
@@ -78,7 +86,9 @@ export function AcoesBoletoSicoob({ boleto, sandbox = false }: { boleto: Row; sa
       return data as Row[];
     },
   });
-  if (boleto["banco"] !== "sicoob" || !financeiro || !permissoes.pode("sicoob_operar")) return null;
+  if (boleto["banco"] !== "sicoob") return null;
+  if (!financeiro || !permissoes.pode("sicoob_operar"))
+    return <div className="flex flex-wrap gap-2">{documentos}</div>;
   const pendente = q.data?.pendente ?? !!boleto["sicoob_pendente_316"],
     c = q.data?.condicoes;
   async function atualizar() {
@@ -168,6 +178,7 @@ export function AcoesBoletoSicoob({ boleto, sandbox = false }: { boleto: Row; sa
     <>
       <PainelAcoesBoleto
         banco={sandbox ? "Sicoob · teste" : "Sicoob"}
+        documentos={documentos}
         consulta={
           <>
             <Button size="sm" variant="outline" disabled={busy} onClick={() => void acao(true)}>

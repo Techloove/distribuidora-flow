@@ -1,5 +1,16 @@
 [
   {
+    "versao": "1.81.1",
+    "data": "2026-12-14",
+    "titulo": "Boletos: reunir ações em uma barra compacta",
+    "motivo": "Reduzir o espaço ocupado pelas opções do boleto, reunindo os controles em uma barra compacta.",
+    "novidades": [
+      "Sicredi e Sicoob passam a reunir consulta, alterações, documentos, financeiro e cancelamento em uma barra comum, sem separar os botões em blocos verticais.",
+      "Os botões ficam na mesma linha quando houver espaço e passam para a linha seguinte em telas menores, sem rolagem horizontal. Cancelar cobrança bancária mantém o destaque vermelho e os avisos de confirmação.",
+      "Permissões, rotinas bancárias e janelas de impressão são preservadas. Não exige novo SQL."
+    ]
+  },
+  {
     "versao": "1.81.0",
     "data": "2026-12-14",
     "titulo": "Boletos: padronizar os painéis de ações Sicredi e Sicoob",

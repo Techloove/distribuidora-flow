@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const base = "http://127.0.0.1:5174";
 const preferences = new Map(),
   serverCalls = [];
-const original = { ...rows.boletos[0] };
+const original = { ...rows.boletos[0], linha_digitavel: "756" + "0".repeat(44) };
 rows.boletos = [
   {
     ...original,
@@ -153,15 +153,25 @@ rows.boletos = [
           assert.equal(await botao.count(), 1, `${banco}: ação única ${acao}`);
           assert.equal(await botao.isEnabled(), true);
         }
-        const posConsulta = await painel.getByText("Consulta", { exact: true }).boundingBox();
-        const posCancelar = await painel
-          .getByRole("button", { name: "Cancelar cobrança bancária", exact: true })
-          .boundingBox();
-        assert(
-          posCancelar.y > posConsulta.y,
-          "cancelamento deve estar separado abaixo da consulta",
+        await painel.getByRole("button", { name: "Consultar boletos", exact: true }).waitFor();
+        await painel.getByRole("button", { name: "Copiar linha digitável", exact: true }).waitFor();
+        await painel.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: `/tmp/barra-${banco}-${width}.png` });
+        if (width >= 1366) {
+          const linhas = await painel
+            .locator("button:visible")
+            .evaluateAll((buttons) => buttons.map((b) => b.getBoundingClientRect().top));
+          assert(
+            Math.max(...linhas) - Math.min(...linhas) < 2,
+            `${banco}: todos os botões devem caber na mesma linha no computador`,
+          );
+        }
+        assert.match(
+          await painel
+            .getByRole("button", { name: "Cancelar cobrança bancária", exact: true })
+            .getAttribute("class"),
+          /text-destructive/,
         );
-        assert.match(await painel.innerText(), /Não registra pagamento nem quita/);
         assert(
           await painel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
           "painel sem rolagem horizontal",
@@ -194,7 +204,7 @@ rows.boletos = [
       await context.close();
     }
     console.log(
-      "OK: painéis dos dois bancos, ações únicas, cancelamento separado, confirmação preservada e sem novas chamadas bancárias; desktop/celular sem overflow.",
+      "OK: painéis dos dois bancos, ações únicas, barra única com documentos, confirmação preservada e sem novas chamadas bancárias; desktop/celular sem overflow.",
     );
   } finally {
     await browser.close();

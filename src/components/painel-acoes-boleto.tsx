@@ -1,50 +1,37 @@
 import type { ReactNode } from "react";
 
-/** Apresentação comum; permissões, confirmações e transportes permanecem nos componentes bancários. */
+/** Uma barra responsiva; mantém confirmações e permissões nos controles bancários. */
 export function PainelAcoesBoleto({
   banco,
   consulta,
   alteracoes,
+  documentos,
   cancelamento,
 }: {
   banco: string;
   consulta: ReactNode;
   alteracoes?: ReactNode;
+  documentos?: ReactNode;
   cancelamento?: ReactNode;
 }) {
   return (
     <section
       aria-label={`Ações bancárias ${banco}`}
-      className="w-full min-w-0 rounded-xl border bg-background p-3"
+      className="w-full min-w-0 rounded-lg border bg-background p-2"
     >
-      <p className="mb-3 text-sm font-semibold">Ações bancárias · {banco}</p>
-      <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-        <div className="min-w-0 space-y-2">
-          <p className="text-xs font-medium text-muted-foreground">Consulta</p>
-          <div className="flex min-w-0 flex-wrap gap-2 [&_button]:h-auto [&_button]:min-h-9 [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:py-2">
-            {consulta}
-          </div>
-        </div>
-        {alteracoes && (
-          <div className="min-w-0 space-y-2">
-            <p className="text-xs font-medium text-muted-foreground">Alterações do boleto</p>
-            <div className="flex min-w-0 flex-wrap gap-2 [&_button]:h-auto [&_button]:min-h-9 [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:py-2">
-              {alteracoes}
-            </div>
-          </div>
+      <div className="flex min-w-0 flex-wrap items-center gap-1 [&_button]:h-auto [&_button]:min-h-8 max-sm:[&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:px-2 [&_button]:gap-1 [&_button]:py-1.5 [&_button]:text-xs">
+        {consulta}
+        {alteracoes}
+        {documentos}
+        {cancelamento && (
+          <span
+            className="contents"
+            title="Cancelar a cobrança no banco não registra pagamento nem quita a conta a receber."
+          >
+            {cancelamento}
+          </span>
         )}
       </div>
-      {cancelamento && (
-        <div className="mt-4 space-y-2 border-t pt-3">
-          <p className="text-xs font-medium text-muted-foreground">Cancelamento da cobrança</p>
-          <div className="flex min-w-0 flex-wrap gap-2 [&_button]:h-auto [&_button]:min-h-9 [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:py-2">
-            {cancelamento}
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Encerra a cobrança no banco. Não registra pagamento nem quita a conta a receber.
-          </p>
-        </div>
-      )}
     </section>
   );
 }

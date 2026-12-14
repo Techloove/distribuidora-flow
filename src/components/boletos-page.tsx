@@ -811,6 +811,72 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
                     const tarifaStatus = (
                       tarifa?.["movimentos_financeiros"] as { status?: string } | null
                     )?.status;
+                    const painelSicredi =
+                      canFinance && b["banco"] === "sicredi" && b["canal"] === "api";
+                    const documentosBoleto = (
+                      <>
+                        {(st === "liquidado" || !!tarifaApi || !!financeiro) &&
+                          b["banco"] === "sicredi" &&
+                          b["canal"] === "api" &&
+                          canFinance && <LiquidacaoSicredi key={String(b["id"])} boleto={b} />}
+                        {b["banco"] === "sicoob" &&
+                        ["erro", "pendente", "em_processamento"].includes(
+                          String(b["status"]),
+                        ) ? null : b["pedido_id"] ? (
+                          <EmitirBoletosPedido
+                            pedidoId={String(b["pedido_id"])}
+                            centroId={String(b["centro_id"] ?? "")}
+                            compact
+                          />
+                        ) : b["conta_receber_id"] ? (
+                          <EmitirBoletoTitulo
+                            statusBoleto={String(b["status"] ?? "")}
+                            contaId={String(b["conta_receber_id"])}
+                            centroId={String(b["centro_id"] ?? "")}
+                          />
+                        ) : null}
+                        {b["linha_digitavel"] ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            title="Copiar linha digitável"
+                            onClick={() => copiar(b["linha_digitavel"])}
+                          >
+                            <Copy className="size-4" />
+                            Copiar linha digitável
+                          </Button>
+                        ) : null}
+                        {b["canal"] === "api" &&
+                        st === "registrado" &&
+                        b["qrcode_pix"] &&
+                        b["txid"] ? (
+                          <BoletoPix payload={String(b["qrcode_pix"])} txid={String(b["txid"])} />
+                        ) : null}
+                        {b["canal"] === "cnab240" ? (
+                          <div className="space-y-2">
+                            <span className="text-xs text-muted-foreground">
+                              CNAB 240 · acompanhe pelo retorno
+                            </span>
+                            {st === "registrado" && b["qrcode_pix"] && b["txid"] ? (
+                              <BoletoPix
+                                payload={String(b["qrcode_pix"])}
+                                txid={String(b["txid"])}
+                              />
+                            ) : null}
+                          </div>
+                        ) : b["nosso_numero"] || b["linha_digitavel"] ? (
+                          <>
+                            <ConfirmarNossoNumero boleto={b} />
+                            {!b["nosso_numero"] && (
+                              <span className="block text-xs text-muted-foreground">
+                                Registro recuperado. Confirme o nosso número com o Sicredi para
+                                consultar ou alterar.
+                              </span>
+                            )}
+                          </>
+                        ) : null}
+                      </>
+                    );
                     return (
                       <Fragment key={id}>
                         <TableRow>
@@ -1211,6 +1277,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
                               {canFinance && b["banco"] === "sicredi" && b["canal"] === "api" && (
                                 <PainelAcoesBoleto
                                   banco="Sicredi"
+                                  documentos={documentosBoleto}
                                   consulta={
                                     <>
                                       <Button
@@ -1262,77 +1329,10 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
                                   }
                                 />
                               )}
-                              <AcoesBoletoSicoob boleto={b} />
-                              <p className="mb-2 mt-4 text-xs font-medium text-muted-foreground">
-                                Documentos e financeiro
-                              </p>
-                              <div className="flex flex-wrap items-center gap-2">
-                                {(st === "liquidado" || !!tarifaApi || !!financeiro) &&
-                                  b["banco"] === "sicredi" &&
-                                  b["canal"] === "api" &&
-                                  canFinance && (
-                                    <LiquidacaoSicredi key={String(b["id"])} boleto={b} />
-                                  )}
-                                {b["banco"] === "sicoob" &&
-                                ["erro", "pendente", "em_processamento"].includes(
-                                  String(b["status"]),
-                                ) ? null : b["pedido_id"] ? (
-                                  <EmitirBoletosPedido
-                                    pedidoId={String(b["pedido_id"])}
-                                    centroId={String(b["centro_id"] ?? "")}
-                                    compact
-                                  />
-                                ) : b["conta_receber_id"] ? (
-                                  <EmitirBoletoTitulo
-                                    statusBoleto={String(b["status"] ?? "")}
-                                    contaId={String(b["conta_receber_id"])}
-                                    centroId={String(b["centro_id"] ?? "")}
-                                  />
-                                ) : null}
-                                {b["linha_digitavel"] ? (
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    title="Copiar linha digitável"
-                                    onClick={() => copiar(b["linha_digitavel"])}
-                                  >
-                                    <Copy className="size-4" />
-                                    Copiar linha digitável
-                                  </Button>
-                                ) : null}
-                                {b["canal"] === "api" &&
-                                st === "registrado" &&
-                                b["qrcode_pix"] &&
-                                b["txid"] ? (
-                                  <BoletoPix
-                                    payload={String(b["qrcode_pix"])}
-                                    txid={String(b["txid"])}
-                                  />
-                                ) : null}
-                                {b["canal"] === "cnab240" ? (
-                                  <div className="space-y-2">
-                                    <span className="text-xs text-muted-foreground">
-                                      CNAB 240 · acompanhe pelo retorno
-                                    </span>
-                                    {st === "registrado" && b["qrcode_pix"] && b["txid"] ? (
-                                      <BoletoPix
-                                        payload={String(b["qrcode_pix"])}
-                                        txid={String(b["txid"])}
-                                      />
-                                    ) : null}
-                                  </div>
-                                ) : b["nosso_numero"] || b["linha_digitavel"] ? (
-                                  <>
-                                    <ConfirmarNossoNumero boleto={b} />
-                                    {!b["nosso_numero"] && (
-                                      <span className="block text-xs text-muted-foreground">
-                                        Registro recuperado. Confirme o nosso número com o Sicredi
-                                        para consultar ou alterar.
-                                      </span>
-                                    )}
-                                  </>
-                                ) : null}
-                              </div>
+                              <AcoesBoletoSicoob boleto={b} documentos={documentosBoleto} />
+                              {b["banco"] !== "sicoob" && !painelSicredi && (
+                                <div className="flex flex-wrap gap-2">{documentosBoleto}</div>
+                              )}
                             </TableCell>
                           </TableRow>
                         )}
