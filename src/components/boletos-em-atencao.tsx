@@ -1,6 +1,39 @@
-import { brl, dataBr } from "@/lib/formatacao";
+import { brl, dataBr, dataHoraBr } from "@/lib/formatacao";
 import { ReferenciaRegistro } from "./referencia-registro";
 
+export type MotivoConsulta = {
+  erro: string;
+  quando: string | null;
+  tipo: string | null;
+  etapa: string | null;
+  http: string | null;
+};
+function Motivo({ info }: { info: MotivoConsulta }) {
+  const motivos: Record<string, string> = {
+    CONFERENCIA_FINANCEIRA: "Confira os valores da liquidação",
+    CONFERENCIA_INSTRUCAO: "Confira a instrução bancária",
+    SITUACAO_DIVERGENTE: "Situação bancária divergente",
+    CONVENIO_DIVERGENTE: "Convênio divergente",
+    SEM_RESPONSAVEL: "Responsável indisponível",
+    DADOS_INCOMPLETOS: "Dados bancários incompletos",
+  };
+  const falha = info.erro === "CONSULTA_FALHOU";
+  const tipos: Record<string, string> = {
+    timeout: "tempo esgotado",
+    rede: "falha de conexão",
+    retorno_invalido: "resposta inválida",
+    http: "HTTP " + (info.http ?? ""),
+  };
+  return (
+    <span className="basis-full text-xs">
+      {falha
+        ? (info.etapa === "token" ? "Falha ao autenticar" : "Falha na consulta automática") +
+          (tipos[info.tipo ?? ""] ? " · " + tipos[info.tipo ?? ""] : "")
+        : (motivos[info.erro] ?? "Confira o retorno do banco")}
+      {info.quando ? " · " + dataHoraBr(info.quando) : ""}
+    </span>
+  );
+}
 export type CarteiraAlerta = {
   boletos: Record<string, unknown>[] | undefined;
   cliente: (id: unknown) => string;
@@ -8,10 +41,12 @@ export type CarteiraAlerta = {
 export function BoletosEmAtencao({
   carteira,
   ids,
+  motivos,
   titulo,
 }: {
   carteira: CarteiraAlerta;
   ids: string[] | null | undefined;
+  motivos?: Record<string, MotivoConsulta> | null | undefined;
   titulo: string;
 }) {
   const pendentes = new Set(ids);
@@ -38,6 +73,7 @@ export function BoletosEmAtencao({
               <ReferenciaRegistro tipo="boleto" id={b["id"]}>
                 Ver boleto
               </ReferenciaRegistro>
+              {motivos?.[String(b["id"])] && <Motivo info={motivos[String(b["id"])]!} />}
             </li>
           ))}
         </ul>

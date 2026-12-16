@@ -1,4 +1,4 @@
-import { BoletosEmAtencao, type CarteiraAlerta } from "./boletos-em-atencao";
+import { BoletosEmAtencao, type CarteiraAlerta, type MotivoConsulta } from "./boletos-em-atencao";
 import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSupabase } from "@/lib/supabase-provider";
@@ -47,6 +47,7 @@ export function SicrediAutomatico({ carteira }: { carteira: CarteiraAlerta }) {
         executor_em?: string;
         ultima_chamada: string | null;
         pendencias: number;
+        motivos_401?: Record<string, MotivoConsulta> | null;
         pendencias_ids_400?: string[] | null;
         ultima_verificacao: string | null;
         ultima_alteracao: string | null;
@@ -115,10 +116,11 @@ export function SicrediAutomatico({ carteira }: { carteira: CarteiraAlerta }) {
             <BoletosEmAtencao
               carteira={carteira}
               ids={q.data.pendencias_ids_400}
+              motivos={q.data.motivos_401}
               titulo={
                 q.data.pendencias === 1
-                  ? "1 boleto exige conferência da consulta ou dos valores"
-                  : q.data.pendencias + " boletos exigem conferência da consulta ou dos valores"
+                  ? "1 boleto exige atenção"
+                  : q.data.pendencias + " boletos exigem atenção"
               }
             />
           )}

@@ -52,7 +52,27 @@ create table sicoob_config_316(centro_id uuid,ambiente text,ativo boolean,autent
       db.query("select sicredi_auto_status_247(gen_random_uuid())"),
       /Sem acesso/,
     );
-    console.log("OK: alertas, isolamento e reinstalação da fase 400");
+    await db.exec(`
+alter table boletos add banco text default 'sicredi',add canal text default 'api',add ambiente text default 'producao';
+alter table sicredi_auto_fila_247 add diagnostico_277 jsonb;
+create table boleto_acompanhamento_399(boleto_id int,chave text,http int,situacao text,registrado_em timestamptz);
+update sicredi_auto_fila_247 set erro='CONSULTA_FALHOU',resultado='consulta_falhou',diagnostico_277='{"tipo":"http","http_status":400}' where boleto_id=1;
+insert into boleto_acompanhamento_399 values (1,'manual',200,'em carteira',now()-interval '1 hour');
+`);
+    await db.exec(sql(401));
+    await db.exec(sql(401));
+    const status = async () => (await db.query("select sicredi_auto_status_247(null) r")).rows[0].r;
+    assert.equal((await status()).motivos_401["1"].http, "400");
+    await db.exec("update boleto_acompanhamento_399 set registrado_em=now()+interval '1 minute'");
+    const resolvido = await status();
+    assert.equal(resolvido.pendencias, 0);
+    assert.equal(resolvido.pendencias_ids_400, null);
+    assert.equal(resolvido.motivos_401, null);
+    await db.exec(
+      "update sicredi_auto_fila_247 set resultado='conferencia',erro='CONFERENCIA_FINANCEIRA' where boleto_id=1",
+    );
+    assert.deepEqual((await status()).pendencias_ids_400, [1]);
+    console.log("OK: fases 400 e 401, consulta posterior, conferência financeira e isolamento");
   } finally {
     await db.close();
   }

@@ -391,7 +391,9 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
             : "registrado")
       );
     },
-    onSuccess: (s) => {
+    onSuccess: (s, boleto) => {
+      if (boleto["banco"] === "sicredi")
+        void queryClient.invalidateQueries({ queryKey: ["sicredi-automatico"] });
       toast.success(`Situação bancária: ${s}`);
       invalidate();
     },

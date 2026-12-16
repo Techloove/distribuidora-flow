@@ -193,6 +193,7 @@ export async function atenderSicrediAutomatico(request: Request): Promise<Respon
           `${banco.base}/cobranca/boleto/v2/boletos?codigoBeneficiario=${encodeURIComponent(banco.beneficiario)}&nossoNumero=${encodeURIComponent(b.nosso_numero)}`,
           {
             headers: {
+              "Content-Type": "application/json",
               Authorization: `Bearer ${token}`,
               "x-api-key": banco.apiKey,
               cooperativa: banco.cooperativa,
