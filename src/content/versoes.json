@@ -1,5 +1,14 @@
 [
   {
+    "versao": "1.83.2",
+    "data": "2026-12-16",
+    "titulo": "Abertura mais rápida dos boletos vencidos",
+    "motivo": "Reduzir as consultas e o volume de dados ao entrar em Boletos.",
+    "novidades": [
+      "O menu antecipa a leitura dos vencidos e a lista reaproveita essa consulta. A loja selecionada é considerada desde o início da navegação interna."
+    ]
+  },
+  {
     "versao": "1.83.1",
     "data": "2026-12-16",
     "titulo": "Cartório mantém a data das primeiras custas do boleto",

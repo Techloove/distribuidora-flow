@@ -1,3 +1,6 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { consultaBoletos } from "@/lib/consulta-boletos";
+import { hojeSaoPaulo } from "@/lib/painel-trabalho";
 import { AvisoAssinatura } from "@/components/painel-saas";
 import { useModalidade, nomesModalidade } from "@/lib/modalidade-store";
 import { VERSAO_SISTEMA } from "@/lib/versao";
@@ -39,7 +42,7 @@ import {
   Search,
   BookOpen,
 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 
@@ -53,7 +56,7 @@ import {
 import { useCentro } from "@/lib/centro-store";
 import { useCentroValido } from "@/lib/centros-acesso";
 import { useAcesso } from "@/lib/permissoes";
-import { useSupabase } from "@/lib/supabase-provider";
+import { useSupabase, useSupabaseAnalitico } from "@/lib/supabase-provider";
 import { AlterarSenha } from "@/components/alterar-senha";
 
 const nav = [
@@ -201,6 +204,22 @@ function SidebarContent({
   compact: boolean;
 }) {
   const acesso = useAcesso();
+  const cache = useQueryClient();
+  const { client, session } = useSupabaseAnalitico();
+  const { centro } = useCentro();
+  const { modalidade } = useModalidade();
+  const espera = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  function cancelarEspera() {
+    clearTimeout(espera.current);
+  }
+  useEffect(() => cancelarEspera, [client, session, centro, modalidade]);
+  function anteciparVencidos() {
+    cancelarEspera();
+    if (client && session)
+      void cache.prefetchQuery(
+        consultaBoletos(client, session.user.id, centro, modalidade, hojeSaoPaulo(), true),
+      );
+  }
   const [search, setSearch] = useState("");
   const term = search
     .normalize("NFD")
@@ -278,6 +297,17 @@ function SidebarContent({
                       aria-label={compact ? item.label : undefined}
                       title={item.label}
                       to={item.to}
+                      {...(item.to === "/boletos" && !active
+                        ? {
+                            onMouseEnter: () => {
+                              cancelarEspera();
+                              espera.current = setTimeout(anteciparVencidos, 150);
+                            },
+                            onMouseLeave: cancelarEspera,
+                            onFocus: anteciparVencidos,
+                            onPointerDown: anteciparVencidos,
+                          }
+                        : {})}
                       onClick={onNavigate}
                       className={`flex items-center rounded-lg text-[13px] leading-tight transition-colors ${
                         compact ? "justify-center p-1.5" : "gap-2 px-2 py-1.5"

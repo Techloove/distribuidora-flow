@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 const KEY = "erp.centro";
 const EVENT = "erp:centro";
@@ -22,21 +22,18 @@ export function setCentro(id: string) {
   window.dispatchEvent(new CustomEvent(EVENT));
 }
 
-/** Filtro global de centro de custo (Todos | Centro A | Centro B). */
+function assinar(fn: () => void) {
+  window.addEventListener(EVENT, fn);
+  window.addEventListener("storage", fn);
+  return () => {
+    window.removeEventListener(EVENT, fn);
+    window.removeEventListener("storage", fn);
+  };
+}
+
+/** Lê a loja antes da primeira consulta na navegação interna. */
 export function useCentro() {
-  const [centro, setState] = useState("");
-
-  useEffect(() => {
-    setState(getCentro());
-    const onChange = () => setState(getCentro());
-    window.addEventListener(EVENT, onChange);
-    window.addEventListener("storage", onChange);
-    return () => {
-      window.removeEventListener(EVENT, onChange);
-      window.removeEventListener("storage", onChange);
-    };
-  }, []);
-
+  const centro = useSyncExternalStore(assinar, getCentro, () => "");
   return { centro, setCentro };
 }
 

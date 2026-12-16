@@ -1,3 +1,4 @@
+import { consultaBoletos } from "@/lib/consulta-boletos";
 import { SustarProtesto } from "./sustar-protesto";
 import { PainelAcoesBoleto } from "./painel-acoes-boleto";
 import { IndicadoresCartorio } from "@/components/indicadores-cartorio";
@@ -157,47 +158,9 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
 
   const hoje = useMemo(() => hojeSaoPaulo(new Date(relogio)), [relogio]);
   const prioridade = filtros["status"] === "vencido";
-  const boletos = useQuery({
-    queryKey: [
-      ...["boletos", "lista-operacional", session?.user.id, centro, prioridade ? hoje : "completa"],
-      getModalidade(),
-    ],
-    enabled: !!client && !!session,
-    queryFn: async ({ signal }) => {
-      const rows: Row[] = [];
-      for (let offset = 0; ; offset += 500) {
-        let query = client!
-          .from("boletos")
-          .select(
-            "*,pedidos(status,representante_id,rota_id,forma_pagamento_id,data_pedido,representantes(nome),rotas(nome),formas_pagamento(nome)),alteracoes_vencimento:sicredi_boleto_alteracoes!sicredi_boleto_alteracoes_boleto_id_fkey(id,estado,vencimento_anterior,vencimento_novo,created_at,updated_at),historico_condicoes:sicredi_condicoes_historico_292!sicredi_condicoes_historico_292_boleto_id_fkey(id,tipo,estado,motivo,anterior,esperado,updated_at,created_at),operacoes_sicoob:sicoob_operacoes_316!sicoob_operacoes_316_boleto_id_fkey(id,tipo,estado,motivo,nota,anterior,esperado,created_at,updated_at)",
-          )
-          // Homologação não pertence à carteira real. Preserva legados sem ambiente.
-          .or("ambiente.is.null,ambiente.neq.homologacao")
-          .order("updated_at", { referencedTable: "historico_condicoes", ascending: false })
-          .limit(30, { referencedTable: "historico_condicoes" })
-          .order("created_at", { referencedTable: "operacoes_sicoob", ascending: false })
-          .limit(30, { referencedTable: "operacoes_sicoob" })
-          .order("vencimento", { ascending: prioridade })
-          .order("id");
-        if (centro) query = query.eq("centro_id", centro);
-        // O banco também pode sinalizar atraso antes de a data local refletir a mudança.
-        if (prioridade)
-          query = query
-            .in("status", ["registrado", "vencido"])
-            .is("data_liquidacao", null)
-            .or(
-              "status.eq.vencido,vencimento.lt." +
-                hoje +
-                ",retorno->>situacao.ilike.*vencid*,retorno->>situacaoBoleto.ilike.*vencid*",
-            );
-        const { data, error } = await query.range(offset, offset + 499).abortSignal(signal);
-        if (error) throw new Error(error.message);
-        rows.push(...(data ?? []));
-        if (!data || data.length < 500) break;
-      }
-      return rows;
-    },
-  });
+  const boletos = useQuery(
+    consultaBoletos(client, session?.user.id, centro, getModalidade(), hoje, prioridade),
+  );
 
   // Os cartões e os alertas abrangem outras situações. Não carregar PDFs, retornos nem históricos para eles.
   const resumo = useQuery({
@@ -572,11 +535,13 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
         </AlertDialogContent>
       </AlertDialog>
       <div className="space-y-6">
-        {bancoLoja.data?.["banco"] !== "sicoob" && (
-          <SicrediAutomatico
-            carteira={{ boletos: carteira ? daLoja : undefined, cliente: cliName }}
-          />
-        )}
+        {boletos.isFetched &&
+          (!centro || bancoLoja.isFetched) &&
+          bancoLoja.data?.["banco"] !== "sicoob" && (
+            <SicrediAutomatico
+              carteira={{ boletos: carteira ? daLoja : undefined, cliente: cliName }}
+            />
+          )}
         <p className="text-sm text-muted-foreground">
           Emita boletos em{" "}
           <Link to="/pedidos" search={{ pedido: undefined }} className="font-medium underline">
@@ -846,7 +811,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
               {financeiroTarifas.error.message}
             </p>
           )}
-          {bancoLoja.data?.["banco"] === "sicoob" && centro && (
+          {boletos.isFetched && bancoLoja.data?.["banco"] === "sicoob" && centro && (
             <SicoobAutomatico
               centroId={centro}
               carteira={{ boletos: carteira ? daLoja : undefined, cliente: cliName }}
