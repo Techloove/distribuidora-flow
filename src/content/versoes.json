@@ -1,5 +1,14 @@
 [
   {
+    "versao": "1.83.4",
+    "data": "2026-12-16",
+    "titulo": "Quantidade e valor dos vencidos ao consultar liquidados",
+    "motivo": "Manter o total de vencidos ao trocar a situação da lista.",
+    "novidades": [
+      "Em aberto, Vencidos, Liquidados e Cancelados exibem quantidade e valor com os mesmos filtros de loja, cliente e período. A situação selecionada só restringe a lista."
+    ]
+  },
+  {
     "versao": "1.83.3",
     "data": "2026-12-16",
     "titulo": "Correção da consulta ao alternar a situação dos boletos",

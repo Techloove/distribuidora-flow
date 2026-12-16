@@ -40,6 +40,10 @@ export function boletoCancelado(boleto: Row): boolean {
   return ["baixado", "cancelado"].includes(String(boleto["status"]));
 }
 
+function boletoEmAberto(b: Row) {
+  return !b["data_liquidacao"] && ["registrado", "vencido"].includes(String(b["status"]));
+}
+
 /** Atraso é informação visual; não muda o estado bancário nem movimenta o financeiro. */
 export function boletoVencido(boleto: Row, hoje = hojeSaoPaulo()): boolean {
   if (!["registrado", "vencido"].includes(String(boleto["status"]))) return false;
@@ -115,7 +119,9 @@ export function filtrarBoletos(rows: Row[], f: Filtros, cliente: (id: unknown) =
       if (f[filtro] && String(pedido[coluna] ?? "") !== f[filtro]) return false;
     }
     if (f["cliente"] && String(b["cliente_id"]) !== f["cliente"]) return false;
-    if (f["status"] === "cancelados") {
+    if (f["status"] === "em_aberto") {
+      if (!boletoEmAberto(b)) return false;
+    } else if (f["status"] === "cancelados") {
       if (!boletoCancelado(b)) return false;
     } else if (
       f["status"] === "vencido"
@@ -240,4 +246,22 @@ export function tarifaLiquiBoleto(boleto: Row): number | null {
   if (!recebimento || typeof recebimento !== "object" || Array.isArray(recebimento)) return null;
   const valor = (recebimento as Row)["tarifa"];
   return typeof valor === "number" && Number.isFinite(valor) && valor >= 0 ? valor : null;
+}
+
+// Os quatro cartões usam a mesma carteira, antes de restringir a lista pela situação.
+export function resumoCartoesBoletos(carteira: Row[], hoje: string) {
+  function grupo(itens: Row[]) {
+    return {
+      quantidade: itens.length,
+      valor: itens.reduce((total, b) => total + Math.round(Number(b["valor"] ?? 0) * 100), 0) / 100,
+    };
+  }
+  const liquidados = carteira.filter((b) => b["status"] === "liquidado");
+  return {
+    emAberto: grupo(carteira.filter(boletoEmAberto)),
+    vencido: grupo(carteira.filter((b) => boletoVencido(b, hoje))),
+    cancelados: grupo(carteira.filter(boletoCancelado)),
+    liquidado: { quantidade: liquidados.length, valor: totalBoletosLiquidados(liquidados) },
+    liquidacaoSemValor: liquidados.some((b) => valorRecebidoBoleto(b) === null),
+  };
 }

@@ -13,7 +13,7 @@ export function montarBoletoLista({
   descontos,
   tipoDesconto,
   ...row
-}: Row) {
+}: Row): Row {
   return {
     ...row,
     retorno: {
@@ -78,6 +78,8 @@ export function consultaBoletos(
                   hoje +
                   ",retorno->>situacao.ilike.*vencid*,retorno->>situacaoBoleto.ilike.*vencid*",
               );
+          else if (status === "em_aberto")
+            query = query.in("status", ["registrado", "vencido"]).is("data_liquidacao", null);
           else if (status === "cancelados") query = query.in("status", ["baixado", "cancelado"]);
           else if (status) query = query.eq("status", status);
           return query.range(inicio, fim).abortSignal(signal);

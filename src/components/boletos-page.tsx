@@ -59,10 +59,9 @@ import {
   opcoesPedidoBoletos,
   valorRecebidoBoleto,
   tarifaLiquiBoleto,
-  totalBoletosLiquidados,
+  resumoCartoesBoletos,
   filtrosIniciaisBoletos,
   boletoVencido,
-  boletoCancelado,
   dataBoleto,
   periodoBoletosInvalido,
   agruparTarifasApi,
@@ -468,20 +467,10 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const emAberto = boletosResumo
-    .filter((b) => b["status"] === "registrado")
-    .reduce((s, b) => s + Number(b["valor"] ?? 0), 0);
-  const vencido = lista
-    .filter((b) => boletoVencido(b, hoje))
-    .reduce((s, b) => s + Number(b["valor"] ?? 0), 0);
-  const liquidado = totalBoletosLiquidados(boletosResumo);
-  const liquidacaoSemValor = boletosResumo.some(
-    (b) => b["status"] === "liquidado" && valorRecebidoBoleto(b) === null,
+  const { emAberto, liquidado, vencido, cancelados, liquidacaoSemValor } = useMemo(
+    () => resumoCartoesBoletos(boletosResumo, hoje),
+    [boletosResumo, hoje],
   );
-
-  const cancelados = boletosResumo
-    .filter(boletoCancelado)
-    .reduce((s, b) => s + Number(b["valor"] ?? 0), 0);
 
   const copiar = (v: unknown) => {
     void navigator.clipboard.writeText(String(v ?? ""));
@@ -646,6 +635,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
             value={filtros["status"] ?? ""}
             onChange={(v) => setF("status", v)}
             options={[
+              { value: "em_aberto", label: "Em aberto (inclui vencidos)" },
               ...Object.entries(statusLabel).map(([value, label]) => ({ value, label })),
               { value: "cancelados", label: "Cancelados (baixados/cancelados)" },
             ]}
@@ -744,26 +734,17 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <button
             type="button"
-            onClick={() => setF("status", "registrado")}
-            aria-pressed={filtros["status"] === "registrado"}
+            onClick={() => setF("status", "em_aberto")}
+            aria-pressed={filtros["status"] === "em_aberto"}
             className="rounded-lg border border-border bg-card p-5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary aria-pressed:border-primary aria-pressed:ring-2 aria-pressed:ring-primary"
           >
-            <p className="text-sm text-muted-foreground">Boletos registrados (em aberto)</p>
-            <p className="mt-2 text-2xl font-semibold">{totaisProntos ? brl(emAberto) : "—"}</p>
-          </button>
-          <button
-            type="button"
-            onClick={() => setF("status", "liquidado")}
-            aria-pressed={filtros["status"] === "liquidado"}
-            className="rounded-lg border border-border bg-card p-5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary aria-pressed:border-primary aria-pressed:ring-2 aria-pressed:ring-primary"
-          >
-            <p className="text-sm text-muted-foreground">Boletos liquidados</p>
-            <p className="mt-2 text-2xl font-semibold">{totaisProntos ? brl(liquidado) : "—"}</p>
-            {liquidacaoSemValor && (
-              <p className="mt-1 text-xs text-muted-foreground">
-                Inclui valor nominal quando o recebido não foi informado pelo banco.
-              </p>
-            )}
+            <p className="text-sm text-muted-foreground">
+              Boletos em aberto
+              {totaisProntos && <span className="whitespace-nowrap"> · {emAberto.quantidade}</span>}
+            </p>
+            <p className="mt-2 text-2xl font-semibold">
+              {totaisProntos ? brl(emAberto.valor) : "—"}
+            </p>
           </button>
           <button
             type="button"
@@ -771,11 +752,35 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
             aria-pressed={filtros["status"] === "vencido"}
             className="rounded-lg border border-destructive/20 bg-card p-5 text-left transition-colors hover:bg-destructive/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive aria-pressed:border-destructive aria-pressed:ring-2 aria-pressed:ring-destructive"
           >
-            <p className="text-sm text-destructive">Boletos vencidos</p>
+            <p className="text-sm text-destructive">
+              Boletos vencidos
+              {totaisProntos && <span className="whitespace-nowrap"> · {vencido.quantidade}</span>}
+            </p>
             <p className="mt-2 text-2xl font-semibold text-destructive">
-              {boletos.isSuccess ? brl(vencido) : "—"}
+              {totaisProntos ? brl(vencido.valor) : "—"}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">Incluídos no total em aberto.</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setF("status", "liquidado")}
+            aria-pressed={filtros["status"] === "liquidado"}
+            className="rounded-lg border border-border bg-card p-5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary aria-pressed:border-primary aria-pressed:ring-2 aria-pressed:ring-primary"
+          >
+            <p className="text-sm text-muted-foreground">
+              Boletos liquidados
+              {totaisProntos && (
+                <span className="whitespace-nowrap"> · {liquidado.quantidade}</span>
+              )}
+            </p>
+            <p className="mt-2 text-2xl font-semibold">
+              {totaisProntos ? brl(liquidado.valor) : "—"}
+            </p>
+            {totaisProntos && liquidacaoSemValor && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Inclui valor nominal quando o recebido não foi informado pelo banco.
+              </p>
+            )}
           </button>
           <button
             type="button"
@@ -783,9 +788,14 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
             aria-pressed={filtros["status"] === "cancelados"}
             className="rounded-lg border border-destructive/20 bg-card p-5 text-left transition-colors hover:bg-destructive/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive aria-pressed:border-destructive aria-pressed:ring-2 aria-pressed:ring-destructive"
           >
-            <p className="text-sm text-destructive">Boletos Cancelados</p>
+            <p className="text-sm text-destructive">
+              Boletos cancelados
+              {totaisProntos && (
+                <span className="whitespace-nowrap"> · {cancelados.quantidade}</span>
+              )}
+            </p>
             <p className="mt-2 text-2xl font-semibold text-destructive">
-              {totaisProntos ? brl(cancelados) : "—"}
+              {totaisProntos ? brl(cancelados.valor) : "—"}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">Baixados ou cancelados.</p>
           </button>
@@ -869,7 +879,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
                 {prioridade ? (
                   <>
                     Nenhum boleto vencido neste filtro.{" "}
-                    <Button variant="link" onClick={() => setF("status", "registrado")}>
+                    <Button variant="link" onClick={() => setF("status", "em_aberto")}>
                       Ver boletos em aberto
                     </Button>
                   </>

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import {
+  resumoCartoesBoletos,
   alteracoesVencimentoConfirmadas,
   dataBoleto,
   tarifaLiquiBoleto,
@@ -378,4 +379,45 @@ test("opções comerciais usam só relações disponíveis, sem duplicar por par
   ]);
   expect(opcoesPedidoBoletos(rows, "rota")).toEqual([{ value: "rt1", label: "CENTRO" }]);
   expect(opcoesPedidoBoletos(rows, "forma")).toEqual([{ value: "f1", label: "BOLETO" }]);
+});
+
+test("cartões mantêm vencidos ao exibir liquidados e respeitam o filtro de cliente", () => {
+  const carteira = [
+    { cliente_id: "a", status: "registrado", vencimento: "2026-12-10", valor: 100.15 },
+    {
+      cliente_id: "a",
+      status: "registrado",
+      vencimento: "2027-01-10",
+      valor: 20,
+      retorno: { situacaoBoleto: "VENCIDO" },
+    },
+    { cliente_id: "a", status: "registrado", vencimento: "2027-01-10", valor: 10 },
+    {
+      cliente_id: "a",
+      status: "liquidado",
+      vencimento: "2026-12-01",
+      valor: 85,
+      valor_liquidado: 90,
+    },
+    { cliente_id: "a", status: "baixado", valor: 50 },
+    { cliente_id: "b", status: "registrado", vencimento: "2026-12-01", valor: 300 },
+  ];
+  const resumo = filtrarBoletos(carteira, { cliente: "a", status: "" }, () => "");
+  const lista = filtrarBoletos(resumo, { status: "liquidado" }, () => "");
+  expect(lista).toHaveLength(1);
+  expect(resumoCartoesBoletos(resumo, "2026-12-16")).toMatchObject({
+    vencido: { quantidade: 2, valor: 120.15 },
+    emAberto: { quantidade: 3, valor: 130.15 },
+    liquidado: { quantidade: 1, valor: 90 },
+    cancelados: { quantidade: 1, valor: 50 },
+  });
+});
+
+test("Em aberto inclui vencidos explícitos e exclui baixados e liquidados", () => {
+  const dados = ["registrado", "vencido", "baixado", "cancelado", "liquidado"].map((status) => ({
+    status,
+    valor: 20,
+  }));
+  expect(filtrarBoletos(dados, { status: "em_aberto" }, () => "")).toEqual(dados.slice(0, 2));
+  expect(resumoCartoesBoletos(dados, "2026-12-16").emAberto).toEqual({ quantidade: 2, valor: 40 });
 });
