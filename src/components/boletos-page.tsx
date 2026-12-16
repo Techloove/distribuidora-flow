@@ -498,7 +498,11 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
         </AlertDialogContent>
       </AlertDialog>
       <div className="space-y-6">
-        {bancoLoja.data?.["banco"] !== "sicoob" && <SicrediAutomatico />}
+        {bancoLoja.data?.["banco"] !== "sicoob" && (
+          <SicrediAutomatico
+            carteira={{ boletos: boletos.data ? daLoja : undefined, cliente: cliName }}
+          />
+        )}
         <p className="text-sm text-muted-foreground">
           Emita boletos em{" "}
           <Link to="/pedidos" search={{ pedido: undefined }} className="font-medium underline">
@@ -754,7 +758,10 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
             </p>
           )}
           {bancoLoja.data?.["banco"] === "sicoob" && centro && (
-            <SicoobAutomatico centroId={centro} />
+            <SicoobAutomatico
+              centroId={centro}
+              carteira={{ boletos: boletos.data ? daLoja : undefined, cliente: cliName }}
+            />
           )}
           {bancoLoja.data?.["banco"] !== "sicoob" && statusTarifas.data && (
             <p className="text-xs text-muted-foreground">

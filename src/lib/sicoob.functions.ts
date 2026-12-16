@@ -924,6 +924,8 @@ export const sicoobStatusAutomatico = createServerFn({ method: "POST" })
       ativo: boolean;
       ultimaConsulta: string | null;
       falhas: number;
+      falhas_ids_400?: string[] | null;
+      liqui_ids_400?: string[] | null;
       baixarFinanceiro: boolean;
       intervaloAbertoMinutos?: number;
       intervaloLiquiMinutos?: number;

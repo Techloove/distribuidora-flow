@@ -1,3 +1,4 @@
+import { BoletosEmAtencao, type CarteiraAlerta } from "./boletos-em-atencao";
 import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -5,7 +6,13 @@ import { sicoobStatusAutomatico } from "@/lib/sicoob.functions";
 import { useSupabase } from "@/lib/supabase-provider";
 import { usePermissoesRotinas } from "@/lib/permissoes-rotinas";
 import { dataHoraBr } from "@/lib/formatacao";
-export function SicoobAutomatico({ centroId }: { centroId: string }) {
+export function SicoobAutomatico({
+  centroId,
+  carteira,
+}: {
+  centroId: string;
+  carteira: CarteiraAlerta;
+}) {
   const qc = useQueryClient();
   const anterior = useRef<string | null>(null);
   const { session } = useSupabase();
@@ -50,10 +57,15 @@ export function SicoobAutomatico({ centroId }: { centroId: string }) {
             .
           </p>
           {q.data.falhas > 0 && (
-            <p className="text-amber-700">
-              {q.data.falhas} boleto(s) aguardando nova tentativa após falha de consulta. O último
-              estado confirmado foi preservado.
-            </p>
+            <BoletosEmAtencao
+              carteira={carteira}
+              ids={q.data.falhas_ids_400}
+              titulo={
+                q.data.falhas === 1
+                  ? "1 boleto aguarda nova consulta"
+                  : q.data.falhas + " boletos aguardam nova consulta"
+              }
+            />
           )}
           <p>
             Emissões ainda sem confirmação são recuperadas por consulta pelo servidor, sem novo
@@ -80,10 +92,15 @@ export function SicoobAutomatico({ centroId }: { centroId: string }) {
                 </p>
               )}
               {!!q.data.pendenciasLiqui && (
-                <p className="text-amber-700">
-                  {q.data.pendenciasLiqui} liquidação(ões) exige(m) conferência antes de registrar o
-                  recebimento.
-                </p>
+                <BoletosEmAtencao
+                  carteira={carteira}
+                  ids={q.data.liqui_ids_400}
+                  titulo={
+                    q.data.pendenciasLiqui === 1
+                      ? "1 liquidação exige conferência"
+                      : q.data.pendenciasLiqui + " liquidações exigem conferência"
+                  }
+                />
               )}
             </>
           ) : (

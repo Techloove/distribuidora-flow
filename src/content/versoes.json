@@ -1,5 +1,14 @@
 [
   {
+    "versao": "1.82.1",
+    "data": "2026-12-16",
+    "titulo": "Identificação dos boletos nos alertas de conferência do Sicredi e Sicoob",
+    "motivo": "Localizar cada boleto que exige atenção sem procurar na lista.",
+    "novidades": [
+      "Os avisos mostram número, documento, parcela, cliente, vencimento, valor e acesso direto ao boleto. Requer a fase 400."
+    ]
+  },
+  {
     "versao": "1.82.0",
     "data": "2026-12-14",
     "titulo": "Prioridade e histórico das solicitações bancárias do Sicoob e Sicredi",

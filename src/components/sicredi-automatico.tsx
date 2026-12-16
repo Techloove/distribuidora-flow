@@ -1,9 +1,10 @@
+import { BoletosEmAtencao, type CarteiraAlerta } from "./boletos-em-atencao";
 import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSupabase } from "@/lib/supabase-provider";
 import { VERSAO_SISTEMA } from "@/lib/versao";
 import { useCentro } from "@/lib/centro-store";
-export function SicrediAutomatico() {
+export function SicrediAutomatico({ carteira }: { carteira: CarteiraAlerta }) {
   const { client, user, roles } = useSupabase();
   const { centro } = useCentro();
   const qc = useQueryClient();
@@ -46,6 +47,7 @@ export function SicrediAutomatico() {
         executor_em?: string;
         ultima_chamada: string | null;
         pendencias: number;
+        pendencias_ids_400?: string[] | null;
         ultima_verificacao: string | null;
         ultima_alteracao: string | null;
       } | null;
@@ -110,10 +112,15 @@ export function SicrediAutomatico() {
             </p>
           )}
           {!!q.data?.pendencias && (
-            <p role="alert" className="text-sm text-destructive">
-              {q.data.pendencias} boleto(s) no filtro exigem conferência da consulta ou dos valores.
-              Utilize a consulta individual para verificar o motivo; nenhuma baixa é forçada.
-            </p>
+            <BoletosEmAtencao
+              carteira={carteira}
+              ids={q.data.pendencias_ids_400}
+              titulo={
+                q.data.pendencias === 1
+                  ? "1 boleto exige conferência da consulta ou dos valores"
+                  : q.data.pendencias + " boletos exigem conferência da consulta ou dos valores"
+              }
+            />
           )}
           <p className="text-xs text-muted-foreground">
             Ao abrir esta tela, o sistema verifica a necessidade de um novo lote, sem repetir

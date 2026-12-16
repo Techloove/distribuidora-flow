@@ -9,7 +9,7 @@ const original = { ...rows.boletos[0], linha_digitavel: "756" + "0".repeat(44) }
 rows.boletos = [
   {
     ...original,
-    id: "sicredi-fixture",
+    id: "00000000-0000-4000-8000-000000000400",
     banco: "sicredi",
     nosso_numero: "600000101",
     status: "registrado",
@@ -98,6 +98,8 @@ rows.boletos = [
                 : table.startsWith("pode_")
                   ? true
                   : [];
+        if (table === "sicredi_auto_status_247")
+          body = { ativo: true, pendencias: 1, pendencias_ids_400: [rows.boletos[0].id] };
         if (u.pathname === "/auth/v1/user") body = { id: userId, email: "teste@example.invalid" };
         if (table === "preferencias_colunas") {
           if (req.method() === "POST") {
@@ -135,6 +137,12 @@ rows.boletos = [
       const errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
       await page.goto(base + "/boletos", { waitUntil: "networkidle" });
+      const alerta = page.getByRole("region", { name: "Consulta automática Sicredi" });
+      const link = alerta.getByRole("link", { name: "Ver boleto" });
+      await link.waitFor({ timeout: 10000 });
+      assert((await link.getAttribute("href")).includes(rows.boletos[0].id));
+      assert((await alerta.innerText()).includes("600000101"));
+      assert(!(await alerta.innerText()).includes("3858"));
       for (const [numero, banco] of [
         ["600000101", "Sicredi"],
         ["3858", "Sicoob"],
