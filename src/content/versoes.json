@@ -1,5 +1,14 @@
 [
   {
+    "versao": "1.82.4",
+    "data": "2026-12-16",
+    "titulo": "Limpar filtros de Boletos também remove a referência da consulta anterior",
+    "motivo": "Permitir novas pesquisas depois de abrir um boleto por atalho.",
+    "novidades": [
+      "Limpar remove as referências a boleto, título, pedido e cliente e volta aos vencidos, preservando a loja e a modalidade."
+    ]
+  },
+  {
     "versao": "1.82.3",
     "data": "2026-12-16",
     "titulo": "Boletos vencidos em primeiro lugar e carregamento leve dos demais totais",

@@ -203,6 +203,17 @@ rows.boletos = [
         }
         await row.getByRole("button", { name: "Fechar", exact: true }).click();
       }
+      await link.click();
+      await page.getByText(/Exibindo registros relacionados/).waitFor();
+      await page.getByRole("heading", { name: "Boletos emitidos · 1", exact: true }).waitFor();
+      await page.getByRole("button", { name: "Limpar", exact: true }).click();
+      await page.waitForURL((url) => !url.searchParams.has("boleto"));
+      await page.getByRole("heading", { name: "Boletos emitidos · 2", exact: true }).waitFor();
+      if (width < 640)
+        await page.getByRole("button", { name: "Mostrar filtros", exact: true }).click();
+      await page.getByLabel("Busca (cliente/nº)", { exact: true }).fill("3858");
+      await page.getByRole("heading", { name: "Boletos emitidos · 1", exact: true }).waitFor();
+      await page.locator("tr").getByText("3858", { exact: true }).waitFor();
       assert.deepEqual(errors, []);
       assert.equal(
         serverCalls.length,

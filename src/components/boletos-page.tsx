@@ -23,7 +23,7 @@ import { BoletoPix } from "@/components/boleto-pix";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Copy, Loader2, Printer } from "lucide-react";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
@@ -107,6 +107,16 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
     return () => clearInterval(timer);
   }, []);
   const [expandido, setExpandido] = useState<string | null>(null);
+  const navigate = useNavigate();
+  function limparFiltros() {
+    if (referencia && Object.values(referencia).some(Boolean)) {
+      // A rota recria a página sem a referência e restaura os filtros iniciais.
+      void navigate({ to: "/boletos", search: {}, replace: true, resetScroll: false });
+      return;
+    }
+    setExpandido(null);
+    setFiltros(filtrosIniciaisBoletos());
+  }
   const setF = (k: string, v: string) => setFiltros((s) => ({ ...s, [k]: v }));
 
   const consultarFn = useServerFn(sicrediConsultarBoleto),
@@ -597,7 +607,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
           </p>
         ) : null}
 
-        <FilterBar onClear={() => setFiltros(filtrosIniciaisBoletos(referencia))}>
+        <FilterBar onClear={limparFiltros}>
           <FilterSelect
             label="Banco"
             value={filtros["banco"] ?? ""}
