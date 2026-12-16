@@ -3,9 +3,9 @@ import { hojeSaoPaulo } from "./painel-trabalho";
 type Row = Record<string, unknown>;
 type Filtros = Record<string, string>;
 
-/** A lista abre em aberto; atalhos para um registro preservam seu contexto, mesmo se já pago. */
+/** A lista abre nos vencidos; atalhos para um registro preservam seu contexto, mesmo se já pago. */
 export function filtrosIniciaisBoletos(referencia?: BuscaReferencias): Filtros {
-  return { status: referencia && Object.values(referencia).some(Boolean) ? "" : "registrado" };
+  return { status: referencia && Object.values(referencia).some(Boolean) ? "" : "vencido" };
 }
 
 /** Zero é o valor padrão de títulos sem valor de liquidação recebido do banco. */
@@ -103,6 +103,7 @@ export function opcoesPedidoBoletos(rows: Row[], campo: "representante" | "rota"
 
 export function filtrarBoletos(rows: Row[], f: Filtros, cliente: (id: unknown) => string): Row[] {
   if (periodoBoletosInvalido(f)) return [];
+  const hoje = f["status"] === "vencido" ? hojeSaoPaulo() : undefined;
   const termo = normalizar(f["busca"]).trim();
   return rows.filter((b) => {
     const pedido = pedidoVinculadoBoleto(b);
@@ -117,7 +118,9 @@ export function filtrarBoletos(rows: Row[], f: Filtros, cliente: (id: unknown) =
     if (f["status"] === "cancelados") {
       if (!boletoCancelado(b)) return false;
     } else if (
-      f["status"] === "vencido" ? !boletoVencido(b) : f["status"] && b["status"] !== f["status"]
+      f["status"] === "vencido"
+        ? !boletoVencido(b, hoje)
+        : f["status"] && b["status"] !== f["status"]
     )
       return false;
     for (const [campo, de, ate] of periodos) {

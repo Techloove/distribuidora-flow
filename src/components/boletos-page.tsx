@@ -75,6 +75,8 @@ import {
 } from "@/lib/sicredi.functions";
 import { useSupabaseAnalitico as useSupabase } from "@/lib/supabase-provider";
 
+import { hojeSaoPaulo } from "@/lib/painel-trabalho";
+import { lerPaginas } from "@/lib/paginacao";
 type Row = Record<string, unknown>;
 
 const statusLabel: Record<string, string> = {
@@ -142,10 +144,15 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
       }),
   });
 
+  const hoje = useMemo(() => hojeSaoPaulo(new Date(relogio)), [relogio]);
+  const prioridade = filtros["status"] === "vencido";
   const boletos = useQuery({
-    queryKey: [...["boletos", "lista-operacional", session?.user.id, centro], getModalidade()],
+    queryKey: [
+      ...["boletos", "lista-operacional", session?.user.id, centro, prioridade ? hoje : "completa"],
+      getModalidade(),
+    ],
     enabled: !!client && !!session,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const rows: Row[] = [];
       for (let offset = 0; ; offset += 500) {
         let query = client!
@@ -159,10 +166,20 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
           .limit(30, { referencedTable: "historico_condicoes" })
           .order("created_at", { referencedTable: "operacoes_sicoob", ascending: false })
           .limit(30, { referencedTable: "operacoes_sicoob" })
-          .order("vencimento", { ascending: false })
+          .order("vencimento", { ascending: prioridade })
           .order("id");
         if (centro) query = query.eq("centro_id", centro);
-        const { data, error } = await query.range(offset, offset + 499);
+        // O banco também pode sinalizar atraso antes de a data local refletir a mudança.
+        if (prioridade)
+          query = query
+            .in("status", ["registrado", "vencido"])
+            .is("data_liquidacao", null)
+            .or(
+              "status.eq.vencido,vencimento.lt." +
+                hoje +
+                ",retorno->>situacao.ilike.*vencid*,retorno->>situacaoBoleto.ilike.*vencid*",
+            );
+        const { data, error } = await query.range(offset, offset + 499).abortSignal(signal);
         if (error) throw new Error(error.message);
         rows.push(...(data ?? []));
         if (!data || data.length < 500) break;
@@ -171,6 +188,24 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
     },
   });
 
+  // Os cartões e os alertas abrangem outras situações. Não carregar PDFs, retornos nem históricos para eles.
+  const resumo = useQuery({
+    queryKey: ["boletos", "resumo", session?.user.id, centro, getModalidade()],
+    enabled: prioridade && !!client && !!session && boletos.isSuccess,
+    queryFn: ({ signal }) =>
+      lerPaginas<Row>((inicio, fim) => {
+        let q = client!
+          .from("boletos")
+          .select(
+            "id,centro_id,banco,status,cliente_id,conta_receber_id,pedido_id,documento,parcela,nosso_numero,seu_numero,linha_digitavel,valor,valor_liquidado,vencimento,data_emissao,data_liquidacao,pedidos(status,representante_id,rota_id,forma_pagamento_id,data_pedido,representantes(nome),rotas(nome),formas_pagamento(nome))",
+          )
+          .or("ambiente.is.null,ambiente.neq.homologacao");
+        if (centro) q = q.eq("centro_id", centro);
+        return q.order("id").range(inicio, fim).abortSignal(signal);
+      }),
+  });
+  const carteira = prioridade ? resumo.data : boletos.data;
+  const totaisProntos = prioridade ? resumo.isSuccess : boletos.isSuccess;
   const clientes = useQuery({
     queryKey: [...["clientes", "options", session?.user.id], getModalidade()],
     enabled: !!client && !!session,
@@ -207,7 +242,11 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
     queryClient.invalidateQueries({ queryKey: ["sicredi-tarifa"] });
   };
 
-  const daLoja = useMemo(() => filtrarCentro(boletos.data ?? [], centro), [boletos.data, centro]);
+  const detalhes = useMemo(() => filtrarCentro(boletos.data ?? [], centro), [boletos.data, centro]);
+  const daLoja = useMemo(
+    () => (carteira ? filtrarCentro(carteira, centro) : detalhes),
+    [carteira, centro, detalhes],
+  );
   const opcoesClientes = useMemo(() => {
     const ids = new Set(daLoja.map((b) => String(b["cliente_id"])));
     return (clientes.data ?? [])
@@ -220,10 +259,10 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
   );
   const opcoesRotas = useMemo(() => opcoesPedidoBoletos(daLoja, "rota"), [daLoja]);
   const opcoesFormas = useMemo(() => opcoesPedidoBoletos(daLoja, "forma"), [daLoja]);
-  const boletosResumo = useMemo(
-    () =>
+  const aplicarFiltros = useCallback(
+    (itens: Row[]) =>
       filtrarBoletos(
-        daLoja.filter(
+        itens.filter(
           (r) =>
             (!referencia || correspondeReferencia(r, referencia, true)) &&
             (!filtros["banco"] || r["banco"] === filtros["banco"]),
@@ -231,21 +270,35 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
         { ...filtros, status: "" },
         cliName,
       ),
-    [daLoja, filtros, cliName, referencia],
+    [filtros, cliName, referencia],
+  );
+  const boletosResumo = useMemo(() => aplicarFiltros(daLoja), [aplicarFiltros, daLoja]);
+  const lista = useMemo(
+    () => (prioridade ? aplicarFiltros(detalhes) : boletosResumo),
+    [prioridade, aplicarFiltros, detalhes, boletosResumo],
   );
   const boletosFiltrados = useMemo(
     () =>
       ordenarBoletos(
-        filtrarBoletos(boletosResumo, { status: filtros["status"] ?? "" }, cliName),
+        filtrarBoletos(lista, { status: filtros["status"] ?? "" }, cliName),
         filtros["ordem"] ?? "vencimento_asc",
       ),
-    [boletosResumo, filtros, cliName],
+    [lista, filtros, cliName],
   );
   const periodoInvalido = periodoBoletosInvalido(filtros);
   // Consulta as origens de tarifa apenas quando há boletos do banco no escopo atual.
-  const temSicredi = boletos.isSuccess && daLoja.some((b) => b["banco"] === "sicredi");
+  // Limita o tamanho da URL. Para carteiras maiores mantém a leitura paginada por loja.
+  const idsTarifas = useMemo(
+    () => (prioridade && detalhes.length <= 80 ? detalhes.map((b) => String(b["id"])) : null),
+    [prioridade, detalhes],
+  );
+  const temSicredi = boletos.isSuccess && detalhes.some((b) => b["banco"] === "sicredi");
   const tarifas = useQuery({
-    queryKey: [...["sicredi-tarifa", "lista", session?.user.id, centro], getModalidade()],
+    queryKey: [
+      ...["sicredi-tarifa", "lista", session?.user.id, centro],
+      getModalidade(),
+      idsTarifas,
+    ],
     enabled: !!client && !!session && canFinance && temSicredi,
     queryFn: async () => {
       const rows: Row[] = [];
@@ -255,6 +308,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
           .select("boleto_id,valor,origem,movimentos_financeiros(status)")
           .order("boleto_id");
         if (centro) query = query.eq("centro_id", centro);
+        if (idsTarifas) query = query.in("boleto_id", idsTarifas);
         const { data, error } = await query.range(offset, offset + 499);
         if (error)
           throw new Error(
@@ -268,7 +322,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
   });
 
   const tarifasApi = useQuery({
-    queryKey: [...["sicredi-tarifas-api", session?.user.id, centro], getModalidade()],
+    queryKey: [...["sicredi-tarifas-api", session?.user.id, centro], getModalidade(), idsTarifas],
     enabled: !!client && !!session && canFinance && temSicredi,
     refetchInterval: 60_000,
     queryFn: async () => {
@@ -280,6 +334,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
           .order("boleto_id")
           .order("data_lancamento");
         if (centro) query = query.eq("centro_id", centro);
+        if (idsTarifas) query = query.in("boleto_id", idsTarifas);
         const { data, error } = await query.range(offset, offset + 499);
         if (error)
           throw new Error(
@@ -309,7 +364,11 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
   });
 
   const financeiroTarifas = useQuery({
-    queryKey: [...["sicredi-tarifa-financeiro-lista", session?.user.id, centro], getModalidade()],
+    queryKey: [
+      ...["sicredi-tarifa-financeiro-lista", session?.user.id, centro],
+      getModalidade(),
+      idsTarifas,
+    ],
     enabled: !!client && !!session && canFinance && temSicredi,
     refetchInterval: 60_000,
     queryFn: async () => {
@@ -321,6 +380,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
           .order("boleto_id")
           .order("data_lancamento");
         if (centro) query = query.eq("centro_id", centro);
+        if (idsTarifas) query = query.in("boleto_id", idsTarifas);
         const { data, error } = await query.range(offset, offset + 499);
         if (error) throw new Error("Confira o acesso e a instalação financeira da fase282.");
         rows.push(...(data ?? []));
@@ -335,8 +395,8 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
     },
   });
   const tarifasSicoob = useQuery({
-    queryKey: ["sicoob-tarifas-financeiro", session?.user.id, centro, getModalidade()],
-    enabled: !!client && !!session && canFinance && daLoja.some((b) => b["banco"] === "sicoob"),
+    queryKey: ["sicoob-tarifas-financeiro", session?.user.id, centro, getModalidade(), idsTarifas],
+    enabled: !!client && !!session && canFinance && detalhes.some((b) => b["banco"] === "sicoob"),
     refetchInterval: 60_000,
     queryFn: async () => {
       const rows: Row[] = [];
@@ -351,6 +411,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
             .order("boleto_id")
             .order("transaction_id");
           if (centro) query = query.eq("centro_id", centro);
+          if (idsTarifas) query = query.in("boleto_id", idsTarifas);
           return query.range(offset, offset + 499).returns<Row[]>();
         };
         let { data, error } = await buscar(incluirDescricao);
@@ -422,8 +483,8 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
   const emAberto = boletosResumo
     .filter((b) => b["status"] === "registrado")
     .reduce((s, b) => s + Number(b["valor"] ?? 0), 0);
-  const vencido = boletosResumo
-    .filter((b) => boletoVencido(b))
+  const vencido = lista
+    .filter((b) => boletoVencido(b, hoje))
     .reduce((s, b) => s + Number(b["valor"] ?? 0), 0);
   const liquidado = totalBoletosLiquidados(boletosResumo);
   const liquidacaoSemValor = boletosResumo.some(
@@ -502,7 +563,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
       <div className="space-y-6">
         {bancoLoja.data?.["banco"] !== "sicoob" && (
           <SicrediAutomatico
-            carteira={{ boletos: boletos.data ? daLoja : undefined, cliente: cliName }}
+            carteira={{ boletos: carteira ? daLoja : undefined, cliente: cliName }}
           />
         )}
         <p className="text-sm text-muted-foreground">
@@ -679,6 +740,17 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
           </p>
         )}
 
+        {prioridade && boletos.isSuccess && !totaisProntos && (
+          <div role="status" className="text-sm text-muted-foreground">
+            {resumo.isError ? (
+              <Button variant="outline" onClick={() => void resumo.refetch()}>
+                Recarregar totais e filtros
+              </Button>
+            ) : (
+              "Carregando os demais totais e filtros…"
+            )}
+          </div>
+        )}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <button
             type="button"
@@ -687,7 +759,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
             className="rounded-lg border border-border bg-card p-5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary aria-pressed:border-primary aria-pressed:ring-2 aria-pressed:ring-primary"
           >
             <p className="text-sm text-muted-foreground">Boletos registrados (em aberto)</p>
-            <p className="mt-2 text-2xl font-semibold">{brl(emAberto)}</p>
+            <p className="mt-2 text-2xl font-semibold">{totaisProntos ? brl(emAberto) : "—"}</p>
           </button>
           <button
             type="button"
@@ -696,7 +768,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
             className="rounded-lg border border-border bg-card p-5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary aria-pressed:border-primary aria-pressed:ring-2 aria-pressed:ring-primary"
           >
             <p className="text-sm text-muted-foreground">Boletos liquidados</p>
-            <p className="mt-2 text-2xl font-semibold">{brl(liquidado)}</p>
+            <p className="mt-2 text-2xl font-semibold">{totaisProntos ? brl(liquidado) : "—"}</p>
             {liquidacaoSemValor && (
               <p className="mt-1 text-xs text-muted-foreground">
                 Inclui valor nominal quando o recebido não foi informado pelo banco.
@@ -710,7 +782,9 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
             className="rounded-lg border border-destructive/20 bg-card p-5 text-left transition-colors hover:bg-destructive/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive aria-pressed:border-destructive aria-pressed:ring-2 aria-pressed:ring-destructive"
           >
             <p className="text-sm text-destructive">Boletos vencidos</p>
-            <p className="mt-2 text-2xl font-semibold text-destructive">{brl(vencido)}</p>
+            <p className="mt-2 text-2xl font-semibold text-destructive">
+              {boletos.isSuccess ? brl(vencido) : "—"}
+            </p>
             <p className="mt-1 text-xs text-muted-foreground">Incluídos no total em aberto.</p>
           </button>
           <button
@@ -720,7 +794,9 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
             className="rounded-lg border border-destructive/20 bg-card p-5 text-left transition-colors hover:bg-destructive/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive aria-pressed:border-destructive aria-pressed:ring-2 aria-pressed:ring-destructive"
           >
             <p className="text-sm text-destructive">Boletos Cancelados</p>
-            <p className="mt-2 text-2xl font-semibold text-destructive">{brl(cancelados)}</p>
+            <p className="mt-2 text-2xl font-semibold text-destructive">
+              {totaisProntos ? brl(cancelados) : "—"}
+            </p>
             <p className="mt-1 text-xs text-muted-foreground">Baixados ou cancelados.</p>
           </button>
         </div>
@@ -762,7 +838,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
           {bancoLoja.data?.["banco"] === "sicoob" && centro && (
             <SicoobAutomatico
               centroId={centro}
-              carteira={{ boletos: boletos.data ? daLoja : undefined, cliente: cliName }}
+              carteira={{ boletos: carteira ? daLoja : undefined, cliente: cliName }}
             />
           )}
           {bancoLoja.data?.["banco"] !== "sicoob" && statusTarifas.data && (
@@ -786,7 +862,16 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
               <div className="p-6 text-sm text-destructive">{(boletos.error as Error).message}</div>
             ) : boletosFiltrados.length === 0 ? (
               <p className="py-10 text-center text-sm text-muted-foreground">
-                Nenhum boleto encontrado para os filtros selecionados.
+                {prioridade ? (
+                  <>
+                    Nenhum boleto vencido neste filtro.{" "}
+                    <Button variant="link" onClick={() => setF("status", "registrado")}>
+                      Ver boletos em aberto
+                    </Button>
+                  </>
+                ) : (
+                  "Nenhum boleto encontrado para os filtros selecionados."
+                )}
               </p>
             ) : (
               <Table className="mobile-cards boletos-list">
@@ -1116,7 +1201,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
                                     ? "Solicitado"
                                     : (statusLabel[st] ?? st)}
                                 </span>
-                                {st !== "vencido" && boletoVencido(b) && (
+                                {st !== "vencido" && boletoVencido(b, hoje) && (
                                   <span className="inline-block rounded-full bg-destructive/10 px-2 py-1 text-xs font-semibold text-destructive">
                                     Vencido
                                   </span>

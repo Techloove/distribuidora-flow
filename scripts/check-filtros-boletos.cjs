@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const base = "http://127.0.0.1:5174";
 const preferences = new Map(),
   serverCalls = [];
-const original = { ...rows.boletos[0] };
+const original = { ...rows.boletos[0], vencimento: "2020-01-01" };
 const pedido = (rep, rota, forma, dia) => ({
   status: "confirmado",
   representante_id: rep,
@@ -45,6 +45,7 @@ rows.boletos = [
   {
     ...original,
     id: "b4",
+    vencimento: "2099-12-31",
     nosso_numero: "600000104",
     status: "registrado",
     valor: 50,
@@ -161,6 +162,12 @@ rows.boletos = [
       const { context, page } = await create(uid, width);
       const errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
+      const consultas = [];
+      page.on("request", (req) => {
+        const u = new URL(req.url());
+        if (u.pathname.endsWith("/boletos") && u.searchParams.has("select"))
+          consultas.push(u.searchParams);
+      });
       await page.goto(base + "/boletos", { waitUntil: "networkidle" });
       if (width < 640)
         await page.getByRole("button", { name: "Mostrar filtros", exact: true }).click();
@@ -173,7 +180,18 @@ rows.boletos = [
       }
       const contagem = (n) =>
         page.getByRole("heading", { name: "Boletos emitidos · " + n, exact: true });
-      await contagem(3).waitFor();
+      await contagem(2).waitFor();
+      assert.equal(
+        await page.getByRole("button", { name: /Boletos vencidos/ }).getAttribute("aria-pressed"),
+        "true",
+      );
+      assert.equal(consultas[0].get("status"), "in.(registrado,vencido)");
+      assert(consultas[0].getAll("or").some((v) => v.includes("vencimento.lt.")));
+      assert(!consultas[1].get("select").includes("historico_condicoes"));
+      assert.match(
+        await page.getByRole("button", { name: /Boletos registrados/ }).innerText(),
+        /450,00/,
+      );
       await selecionar("Representante", "ANA");
       await contagem(1).waitFor();
       const abertos = page.getByRole("button", { name: /Boletos registrados/ });
@@ -202,7 +220,11 @@ rows.boletos = [
       await page.getByLabel("Data do pedido até", { exact: true }).fill("2026-12-01");
       await contagem(1).waitFor();
       await page.getByRole("button", { name: "Limpar", exact: true }).click();
-      await contagem(3).waitFor();
+      await contagem(2).waitFor();
+      assert.equal(
+        await page.getByRole("button", { name: /Boletos vencidos/ }).getAttribute("aria-pressed"),
+        "true",
+      );
       await page
         .getByRole("combobox", { name: "Representante", exact: true })
         .scrollIntoViewIfNeeded();

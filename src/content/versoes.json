@@ -1,5 +1,14 @@
 [
   {
+    "versao": "1.82.3",
+    "data": "2026-12-16",
+    "titulo": "Boletos vencidos em primeiro lugar e carregamento leve dos demais totais",
+    "motivo": "Agilizar a abertura da carteira de cobrança e facilitar a localização dos atrasos.",
+    "novidades": [
+      "A tela abre nos vencidos por ordem de vencimento. Demais totais e filtros carregam em segundo plano. Atalhos para documentos continuam disponíveis em qualquer situação."
+    ]
+  },
+  {
     "versao": "1.82.2",
     "data": "2026-12-16",
     "titulo": "Conferência dos alertas após consulta individual do Sicredi",

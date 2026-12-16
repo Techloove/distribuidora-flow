@@ -190,9 +190,10 @@ test("tag de vencido respeita calendário e retorno, sem marcar boletos pagos ou
   ).toEqual(["atrasado"]);
 });
 
-test("lista abre em aberto, inclui vencidos registrados e preserva atalhos para boletos liquidados", () => {
+test("lista abre nos vencidos, exclui os futuros e preserva atalhos para boletos liquidados", () => {
   const dados = [
-    { id: "aberto", status: "registrado", vencimento: "2026-01-01" },
+    { id: "aberto", status: "registrado", vencimento: "2001-01-01" },
+    { id: "futuro", status: "registrado", vencimento: "2099-01-01" },
     { id: "pago", status: "liquidado", vencimento: "2026-01-01" },
     { id: "cancelado", status: "baixado" },
   ];
