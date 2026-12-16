@@ -1,5 +1,14 @@
 [
   {
+    "versao": "1.83.3",
+    "data": "2026-12-16",
+    "titulo": "Correção da consulta ao alternar a situação dos boletos",
+    "motivo": "Reduzir interrupções por tempo de consulta na tela de Boletos.",
+    "novidades": [
+      "A lista busca a situação selecionada em lotes menores e retoma a leitura do lote interrompido. O botão Tentar novamente preserva os filtros."
+    ]
+  },
+  {
     "versao": "1.83.2",
     "data": "2026-12-16",
     "titulo": "Abertura mais rápida dos boletos vencidos",

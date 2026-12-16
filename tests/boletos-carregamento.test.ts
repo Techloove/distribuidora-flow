@@ -40,8 +40,8 @@ test("menu e página compartilham a leitura dos vencidos apenas no mesmo escopo"
     loja = "a",
     modalidade = "todos",
     dia = "2026-12-16",
-    prioridade = true,
-  ) => consultaBoletos(client, usuario, loja, modalidade, dia, prioridade);
+    status = "vencido",
+  ) => consultaBoletos(client, usuario, loja, modalidade, dia, status);
   await cache.prefetchQuery(options());
   const rows = await cache.fetchQuery(options());
   expect(urls).toHaveLength(1);
@@ -60,8 +60,53 @@ test("menu e página compartilham a leitura dos vencidos apenas no mesmo escopo"
     options("u", "b"),
     options("u", "a", "estoque"),
     options("u", "a", "todos", "2026-12-17"),
-    options("u", "a", "todos", "2026-12-16", false),
+    options("u", "a", "todos", "2026-12-16", ""),
   ])
     expect(cache.getQueryData(outra.queryKey)).toBeUndefined();
+  cache.clear();
+});
+
+test("Liquidados retoma após timeout sem perder ou repetir boletos e não mistura filtros", async () => {
+  const urls: URL[] = [];
+  const client = createClient("https://teste.invalid", "anon", {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: async (input) => {
+        const url = new URL(String(input));
+        urls.push(url);
+        const p = url.searchParams,
+          offset = Number(p.get("offset")),
+          limite = Number(p.get("limit"));
+        if (p.get("status") !== "eq.liquidado") return Response.json([]);
+        if (offset === 80 && limite === 80)
+          return Response.json(
+            { code: "57014", message: "canceling statement due to statement timeout" },
+            { status: 500 },
+          );
+        return Response.json(
+          Array.from({ length: Math.min(limite, 188 - offset) }, (_, i) => ({
+            id: offset + i,
+            status: "liquidado",
+          })),
+        );
+      },
+    },
+  });
+  const cache = new QueryClient();
+  const ler = (status: string) =>
+    cache.fetchQuery(consultaBoletos(client, "user", "loja", "todos", "2026-12-16", status));
+  const rows = await ler("liquidado");
+  expect(rows.map((r) => r["id"])).toEqual(Array.from({ length: 188 }, (_, i) => i));
+  expect(
+    urls.slice(0, 3).map((u) => [u.searchParams.get("offset"), u.searchParams.get("limit")]),
+  ).toEqual([
+    ["0", "80"],
+    ["80", "80"],
+    ["80", "20"],
+  ]);
+  await ler("");
+  expect(urls.at(-1)?.searchParams.has("status")).toBe(false);
+  await ler("cancelados");
+  expect(urls.at(-1)?.searchParams.get("status")).toBe("in.(baixado,cancelado)");
   cache.clear();
 });

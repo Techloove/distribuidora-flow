@@ -78,9 +78,15 @@ import {
 import { useSupabaseAnalitico as useSupabase } from "@/lib/supabase-provider";
 
 import { hojeSaoPaulo } from "@/lib/painel-trabalho";
-import { lerPaginas } from "@/lib/paginacao";
+import { lerPaginas, erroTempoConsulta } from "@/lib/paginacao";
 type Row = Record<string, unknown>;
 
+function normalizarResumo(rows: Row[]) {
+  return rows.map((r): Row => ({
+    ...r,
+    retorno: { situacao: r["situacao"], situacaoBoleto: r["situacaoBoleto"] },
+  }));
+}
 const statusLabel: Record<string, string> = {
   pendente: "Pendente",
   em_processamento: "Em processamento",
@@ -157,29 +163,37 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
   });
 
   const hoje = useMemo(() => hojeSaoPaulo(new Date(relogio)), [relogio]);
-  const prioridade = filtros["status"] === "vencido";
+  const situacao = filtros["status"] ?? "";
+  const prioridade = situacao === "vencido";
+  const filtrada = !!situacao;
   const boletos = useQuery(
-    consultaBoletos(client, session?.user.id, centro, getModalidade(), hoje, prioridade),
+    consultaBoletos(client, session?.user.id, centro, getModalidade(), hoje, situacao),
   );
 
-  // Os cartões e os alertas abrangem outras situações. Não carregar PDFs, retornos nem históricos para eles.
+  // Os cartões e alertas abrangem outras situações, mesmo com a lista filtrada.
   const resumo = useQuery({
     queryKey: ["boletos", "resumo", session?.user.id, centro, getModalidade()],
-    enabled: prioridade && !!client && !!session && boletos.isSuccess,
+    enabled: filtrada && !!client && !!session && boletos.isSuccess,
     queryFn: ({ signal }) =>
-      lerPaginas<Row>((inicio, fim) => {
-        let q = client!
-          .from("boletos")
-          .select(
-            "id,centro_id,banco,status,cliente_id,conta_receber_id,pedido_id,documento,parcela,nosso_numero,seu_numero,linha_digitavel,valor,valor_liquidado,vencimento,data_emissao,data_liquidacao,pedidos(status,representante_id,rota_id,forma_pagamento_id,data_pedido,representantes(nome),rotas(nome),formas_pagamento(nome))",
-          )
-          .or("ambiente.is.null,ambiente.neq.homologacao");
-        if (centro) q = q.eq("centro_id", centro);
-        return q.order("id").range(inicio, fim).abortSignal(signal);
-      }),
+      lerPaginas<Row>(
+        (inicio, fim) => {
+          let q = client!
+            .from("boletos")
+            .select(
+              "id,centro_id,banco,status,cliente_id,conta_receber_id,pedido_id,documento,parcela,nosso_numero,seu_numero,linha_digitavel,valor,valor_liquidado,vencimento,data_emissao,data_liquidacao,situacao:retorno->situacao,situacaoBoleto:retorno->situacaoBoleto,pedidos(status,representante_id,rota_id,forma_pagamento_id,data_pedido,representantes(nome),rotas(nome),formas_pagamento(nome))",
+            )
+            .or("ambiente.is.null,ambiente.neq.homologacao");
+          if (centro) q = q.eq("centro_id", centro);
+          return q.order("id").range(inicio, fim).abortSignal(signal);
+        },
+        200,
+        100_000,
+        50,
+      ),
+    select: normalizarResumo,
   });
-  const carteira = prioridade ? resumo.data : boletos.data;
-  const totaisProntos = prioridade ? resumo.isSuccess : boletos.isSuccess;
+  const carteira = filtrada ? resumo.data : (boletos.data ?? resumo.data);
+  const totaisProntos = !!carteira;
   const clientes = useQuery({
     queryKey: [...["clientes", "options", session?.user.id], getModalidade()],
     enabled: !!client && !!session,
@@ -248,8 +262,8 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
   );
   const boletosResumo = useMemo(() => aplicarFiltros(daLoja), [aplicarFiltros, daLoja]);
   const lista = useMemo(
-    () => (prioridade ? aplicarFiltros(detalhes) : boletosResumo),
-    [prioridade, aplicarFiltros, detalhes, boletosResumo],
+    () => (filtrada || !boletos.data ? aplicarFiltros(detalhes) : boletosResumo),
+    [filtrada, boletos.data, aplicarFiltros, detalhes, boletosResumo],
   );
   const boletosFiltrados = useMemo(
     () =>
@@ -263,8 +277,8 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
   // Consulta as origens de tarifa apenas quando há boletos do banco no escopo atual.
   // Limita o tamanho da URL. Para carteiras maiores mantém a leitura paginada por loja.
   const idsTarifas = useMemo(
-    () => (prioridade && detalhes.length <= 80 ? detalhes.map((b) => String(b["id"])) : null),
-    [prioridade, detalhes],
+    () => (filtrada && detalhes.length <= 80 ? detalhes.map((b) => String(b["id"])) : null),
+    [filtrada, detalhes],
   );
   const temSicredi = boletos.isSuccess && detalhes.some((b) => b["banco"] === "sicredi");
   const tarifas = useQuery({
@@ -716,7 +730,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
           </p>
         )}
 
-        {prioridade && boletos.isSuccess && !totaisProntos && (
+        {filtrada && boletos.isSuccess && !totaisProntos && (
           <div role="status" className="text-sm text-muted-foreground">
             {resumo.isError ? (
               <Button variant="outline" onClick={() => void resumo.refetch()}>
@@ -835,7 +849,21 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
                 <Loader2 className="size-4 animate-spin" /> Carregando...
               </div>
             ) : boletos.isError ? (
-              <div className="p-6 text-sm text-destructive">{(boletos.error as Error).message}</div>
+              <div
+                role="alert"
+                className="flex flex-wrap items-center gap-3 p-6 text-sm text-destructive"
+              >
+                {erroTempoConsulta(boletos.error)
+                  ? "A consulta demorou demais. Tente novamente ou selecione uma loja."
+                  : boletos.error.message}
+                <Button
+                  variant="outline"
+                  disabled={boletos.isFetching}
+                  onClick={() => void boletos.refetch()}
+                >
+                  Tentar novamente
+                </Button>
+              </div>
             ) : boletosFiltrados.length === 0 ? (
               <p className="py-10 text-center text-sm text-muted-foreground">
                 {prioridade ? (

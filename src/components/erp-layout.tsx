@@ -217,7 +217,7 @@ function SidebarContent({
     cancelarEspera();
     if (client && session)
       void cache.prefetchQuery(
-        consultaBoletos(client, session.user.id, centro, modalidade, hojeSaoPaulo(), true),
+        consultaBoletos(client, session.user.id, centro, modalidade, hojeSaoPaulo(), "vencido"),
       );
   }
   const [search, setSearch] = useState("");
