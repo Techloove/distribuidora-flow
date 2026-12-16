@@ -3,7 +3,7 @@
 -- Não comprova execução histórica, conteúdo dos dados, assinaturas, políticas ou serviços externos.
 with referencia as (
  select x[1]::int fase,x[2] tipo,x[3] nome from (
- select string_to_array(linha,'|') x from regexp_split_to_table(trim(both E'\n' from $ref$
+ select string_to_array(linha,'|') x from regexp_split_to_table($ref$
 1|function|set_updated_at
 1|type|app_role
 1|table|empresas
@@ -1530,7 +1530,8 @@ with referencia as (
 401|marker|motivos_401
 402|function|reservar_sustacao_402
 402|function|resultado_sustacao_402
-$ref$),E'\n') linha) r
+$ref$,E'[\r\n]+') as partes(linha)
+ where linha !~ '^[[:space:]]*$') r
 ), funcoes as materialized (
  select proname::text nome,prosrc from pg_proc where pronamespace='public'::regnamespace and prokind='f'
 ), objetos as (
