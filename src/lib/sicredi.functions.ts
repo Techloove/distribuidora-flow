@@ -1,3 +1,4 @@
+import { validarSustacao, solicitarSustacao, type PedidoSustacao } from "./server-sustacao";
 import { acompanharBoleto } from "./server-acompanhamento-boleto";
 import { prepararPdfSicrediParaImpressao } from "./sicredi-impressao-pdf";
 import { validarModalidadeSicredi, pixSicredi } from "./sicredi-hibrido";
@@ -1223,4 +1224,44 @@ export const sicrediConferirCondicoes = createServerFn({ method: "POST" })
           ? "Boleto encerrado no banco. Consulte a situação do boleto para conciliar o financeiro; a instrução foi encerrada sem alterar valores locais."
           : "O Sicredi ainda não confirmou a condição solicitada. A solicitação permanece pendente; não reenvie.",
     };
+  });
+
+export const sicrediSustarProtesto = createServerFn({ method: "POST" })
+  .inputValidator((d: PedidoSustacao) => d)
+  .handler(async ({ data }) => {
+    const { user, accessToken } = await requireSicrediAccess(
+      "sicredi_sustar_protesto",
+      10,
+      data.accessToken,
+      ["admin"],
+    );
+    const b = await carregarBoleto(accessToken, data.boletoId);
+    const numero = validarSustacao(data, b, "sicredi");
+    const c = await conf(String(b["centro_id"]));
+    conferirConvenio(b, c);
+    if (c.ambiente !== "producao" || cancelamentoBoletoPendente(b))
+      throw Error("Confira o ambiente e as pendências do boleto.");
+    const tk = await token(c);
+    const { json } = await lerSituacaoBancoSicredi(c, tk, numero);
+    const situacao = situacaoBoletoSicredi(json).situacao.replace(/_/g, " ").replace("Ó", "O");
+    if (
+      situacao !== "EM CARTORIO" ||
+      String(json["nossoNumero"]) !== numero ||
+      Number(json["valorNominal"]) !== Number(b["valor"])
+    )
+      throw Error("O Sicredi não confirmou este boleto em cartório. Confira a situação no banco.");
+    return solicitarSustacao(
+      serviceRpc,
+      user.id,
+      data,
+      "sicredi",
+      numero,
+      async () =>
+        (
+          await fetchWithTimeout(
+            c.base + "/cobranca/boleto/v1/boletos/" + numero + "/sustar-protesto-manter-titulo",
+            { method: "PATCH", headers: headersInstrucao(c, tk), body: "{}", redirect: "error" },
+          )
+        ).status,
+    );
   });

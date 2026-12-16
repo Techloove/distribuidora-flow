@@ -1,3 +1,4 @@
+import { SustarProtesto } from "./sustar-protesto";
 import { PainelAcoesBoleto } from "./painel-acoes-boleto";
 import { IndicadoresCartorio } from "@/components/indicadores-cartorio";
 import { ConferirValoresSicredi } from "@/components/conferir-valores-sicredi";
@@ -925,6 +926,9 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
                       canFinance && b["banco"] === "sicredi" && b["canal"] === "api";
                     const documentosBoleto = (
                       <>
+                        {apresentacao.podeSustar && roles.includes("admin") && (
+                          <SustarProtesto boleto={b} cliente={cliName(b["cliente_id"])} />
+                        )}
                         {(st === "liquidado" || !!tarifaApi || !!financeiro) &&
                           b["banco"] === "sicredi" &&
                           b["canal"] === "api" &&

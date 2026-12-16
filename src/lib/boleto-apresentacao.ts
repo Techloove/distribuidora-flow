@@ -288,6 +288,22 @@ export function apresentacaoBoleto(b: Row, tarifas: TarifasApresentacao = {}) {
   return {
     ...a,
     emCartorio,
+    podeSustar:
+      emCartorio &&
+      exibirReferencias &&
+      b["status"] === "registrado" &&
+      b["ambiente"] === "producao" &&
+      b["canal"] === "api" &&
+      !!b["nosso_numero"] &&
+      (banco === "sicredi" || (banco === "sicoob" && !!a.dataCustasCartorio)) &&
+      !pendenteBaixa &&
+      !b["sicoob_pendente_316"] &&
+      !b["vencimento_solicitacao_id"] &&
+      !b["condicoes_pendente_292"] &&
+      !b["data_liquidacao"] &&
+      !Number(b["valor_liquidado"]) &&
+      !/PROTESTAD|SUSTA/.test(situacaoFinanceira) &&
+      (!a.dataTarifaSustacao || a.dataTarifaSustacao < a.dataCustasCartorio),
     baixaSolicitadaEm,
     baixaPendente: pendenteBaixa,
     dataReferenciaBaixa,

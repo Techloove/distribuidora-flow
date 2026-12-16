@@ -1,3 +1,4 @@
+import { validarSustacao, solicitarSustacao, type PedidoSustacao } from "./server-sustacao";
 import { acompanharBoleto } from "./server-acompanhamento-boleto";
 import { incluirCondicoesPdfSicoob } from "./sicoob-impressao-pdf";
 import { confirmarRespostaEmissaoSicoob } from "./sicoob-confirmacao-emissao";
@@ -933,4 +934,32 @@ export const sicoobStatusAutomatico = createServerFn({ method: "POST" })
       erroLiqui?: string | null;
       pendenciasLiqui?: number;
     }>("sicoob_auto_status_358", { _actor: actor.id, _centro: uuid(d.centroId) });
+  });
+
+export const sicoobSustarProtesto = createServerFn({ method: "POST" })
+  .inputValidator((d: PedidoSustacao) => d)
+  .handler(async ({ data }) => {
+    const actor = await acesso(data.accessToken, "sicoob_sustar_protesto", true);
+    const p = await contexto({ accessToken: data.accessToken, boletoId: data.boletoId }, actor.id);
+    const numero = validarSustacao(data, p.b, "sicoob");
+    const r = await p.api("/boletos?" + queryBanco(p.config, p.b));
+    if (r.status !== 200) throw Error("Não foi possível conferir o boleto no Sicoob.");
+    const raw = obj(r.json["resultado"]);
+    const c = condicoesSicoob(raw);
+    validaIdentidade(c, p.b, p.config, raw);
+    if (c.situacao !== "EM ABERTO") throw Error("O boleto não está em aberto no Sicoob.");
+    return solicitarSustacao(
+      rpc,
+      actor.id,
+      data,
+      "sicoob",
+      numero,
+      async () =>
+        (
+          await p.api("/boletos/" + numero + "/protestos", "DELETE", {
+            numeroCliente: p.config.numero_cliente,
+            codigoModalidade: 1,
+          })
+        ).status,
+    );
   });

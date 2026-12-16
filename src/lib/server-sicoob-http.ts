@@ -73,7 +73,10 @@ export const transporteSicoob: TransporteSicoob = (endereco, method, headers, bo
       u,
       {
         method,
-        headers,
+        headers:
+          method === "DELETE" && body
+            ? { ...headers, "Content-Length": String(Buffer.byteLength(body)) }
+            : headers,
         pfx: cert.pfx ? Buffer.from(cert.pfx, "base64") : undefined,
         passphrase: cert.senha,
         rejectUnauthorized: true,

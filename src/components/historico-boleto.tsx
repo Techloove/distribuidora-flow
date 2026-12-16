@@ -103,6 +103,10 @@ function Acompanhamento({ boletoId }: { boletoId: string }) {
   const registros = consulta.data ?? [];
   const historico = registros.find((r) => r.ocorrencias?.length)?.ocorrencias;
   const nomes: Record<string, string> = {
+    "Sustação solicitada": "Sustação solicitada",
+    "Sustação recusada": "Sustação recusada",
+    "Sustação sem confirmação": "Sustação sem confirmação",
+    "Sustação em conferência": "Sustação em conferência",
     baixar: "Cancelamento",
     abatimento: "Abatimento",
     desconto: "Desconto",
