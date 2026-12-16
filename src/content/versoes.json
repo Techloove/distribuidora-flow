@@ -1,5 +1,14 @@
 [
   {
+    "versao": "1.83.1",
+    "data": "2026-12-16",
+    "titulo": "Cartório mantém a data das primeiras custas do boleto",
+    "motivo": "Evitar que uma despesa posterior à sustação altere a data de cartório.",
+    "novidades": [
+      "Boletos e Contas a Receber usam a primeira data de custas. A fase 403 impede que novas custas liberem outra sustação pelo servidor."
+    ]
+  },
+  {
     "versao": "1.83.0",
     "data": "2026-12-16",
     "titulo": "Sustação de protesto em Boletos para Sicredi e Sicoob",

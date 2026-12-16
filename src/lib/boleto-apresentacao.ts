@@ -79,7 +79,7 @@ function dataTarifaIdentificada(
       })
       .map((item) => item.dia)
       .sort()
-      .at(-1) ?? ""
+      .at(tipo === "cartorio" ? 0 : -1) ?? ""
   );
 }
 function diaConfirmacao(valor: unknown): string {

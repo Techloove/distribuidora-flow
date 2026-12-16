@@ -20,7 +20,7 @@ export function IndicadoresCartorio({
           className="whitespace-nowrap rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900"
           title={
             a.dataCustasCartorio
-              ? "Referência pela data da tarifa de custas; não é confirmação da data efetiva de entrada no cartório."
+              ? "Referência pela primeira tarifa de custas do boleto; não é confirmação da data efetiva de entrada no cartório."
               : "Situação informada pelo banco."
           }
         >

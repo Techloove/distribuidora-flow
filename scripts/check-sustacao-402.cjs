@@ -20,6 +20,9 @@ async function testar() {
   const sql = fs.readFileSync("db/fase402_sustacao_protesto.sql", "utf8");
   await db.exec(sql);
   await db.exec(sql);
+  const patch = fs.readFileSync("db/fase403_primeiras_custas_cartorio.sql", "utf8");
+  await db.exec(patch);
+  await db.exec(patch);
   const reservar = async () =>
     (
       await db.query(
@@ -35,6 +38,11 @@ async function testar() {
   await db.exec(
     "insert into boleto_ocorrencias_cartorio_398 select id,centro_id,banco,'cartorio',current_date from boletos",
   );
+  await db.exec(
+    "insert into boleto_ocorrencias_cartorio_398 select id,centro_id,banco,'sustacao',current_date+1 from boletos union all select id,centro_id,banco,'cartorio',current_date+7 from boletos",
+  );
+  await assert.rejects(reservar, /sustação no banco/);
+  await db.exec("delete from boleto_ocorrencias_cartorio_398 where data_referencia>current_date");
   const primeira = await reservar();
   await assert.rejects(reservar, /Já existe/);
   await concluir(primeira, 400);

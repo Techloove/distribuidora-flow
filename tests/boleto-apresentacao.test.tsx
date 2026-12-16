@@ -279,10 +279,15 @@ for (const banco of ["sicredi", "sicoob"]) {
     const b = {
       banco,
       status: "registrado",
+      canal: "api",
+      ambiente: "producao",
+      nosso_numero: "600001720",
       data_emissao: "2026-11-17",
       retorno: { situacao: "VENCIDO", situacaoBoleto: "VENCIDO" },
     };
     const itens = [
+      { dia: "2026-12-14", descricao: "CUSTAS", valor: 553.39 },
+      { dia: "2026-12-07", descricao: "TARIFA DE PROTESTO", valor: 8.17 },
       { dia: "2026-12-07", descricao: "CUSTAS", valor: 9.19 },
       { dia: "2026-12-08", descricao: "TARIFA DE SUSTACAO", valor: 8.17 },
     ];
@@ -300,6 +305,7 @@ for (const banco of ["sicredi", "sicoob"]) {
     const a = apresentacaoBoleto(b, tarifas);
     expect(a).toMatchObject({
       mostrarCartorio: true,
+      podeSustar: false,
       dataCustasCartorio: "2026-12-07",
       dataTarifaSustacao: "2026-12-08",
     });
