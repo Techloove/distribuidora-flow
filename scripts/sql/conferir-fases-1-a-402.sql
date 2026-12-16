@@ -9,7 +9,7 @@ with referencia as (
 1|table|empresas
 1|table|profiles
 1|table|user_roles
-1|trigger|on_auth_user_created
+1|trigger_auth|on_auth_user_created
 1|table|representantes
 1|table|clientes
 1|index|clientes_representante_idx
@@ -974,36 +974,8 @@ with referencia as (
 256|column|produtos.cfop_interestadual
 256|column|produtos.ncm
 256|column|produtos.ean
-257|table|faznotas_credenciais_257
-257|function|estado_conexao_faznotas_257
-257|function|salvar_conexao_faznotas_257
-258|table|loja_produto_fiscal_258
-258|function|snapshot_produto_fiscal_258
-258|function|snapshot_loja_fiscal_258
-258|function|validar_tributos_258
-258|function|salvar_tributacao_produto_258
-258|function|listar_tributacao_produto_258
-259|table|faznotas_liberacao_259
-259|function|snapshot_liberacao_nfe_259
-259|function|estado_liberacao_nfe_259
-259|function|liberar_faznotas_259
-259|table|faznotas_emissoes_259
-259|function|validar_ator_nfe_259
-259|function|dados_nfe_259
-259|function|contexto_nfe_259
-259|function|reservar_nfe_259
-259|function|assumir_nfe_259
-259|function|registrar_etapa_nfe_259
-259|function|status_nfe_259
-259|function|abortar_preparacao_nfe_259
-259|function|proteger_nota_faznotas_259
-259|function|proteger_pedido_nfe_259
-260|table|faznotas_auto_config_260
-260|function|faznotas_auto_reservar_260
-260|function|faznotas_auto_disparar_260
 261|table|loja_provedor_fiscal_261
 261|function|salvar_provedor_fiscal_261
-261|function|bloquear_nova_emissao_faznotas_261
 262|table|forecast_credenciais_262
 262|function|estado_conexao_forecast_262
 262|function|salvar_conexao_forecast_262
@@ -1538,6 +1510,7 @@ $ref$,E'[\r\n]+') as partes(linha)
  select 'function' tipo,nome from funcoes
  union all select case when relkind in ('i','I') then 'index' when relkind in ('v','m') then 'view' else 'table' end,relname from pg_class where relnamespace='public'::regnamespace and relkind in ('r','p','i','I','v','m')
  union all select 'type',typname from pg_type where typnamespace='public'::regnamespace
+ union all select 'trigger_auth',tgname::text from pg_trigger where tgrelid=to_regclass('auth.users') and tgfoid=to_regprocedure('public.handle_new_user()') and tgenabled in ('O','A') and tgtype=5 and not tgisinternal
  union all select 'trigger',tgname from pg_trigger t join pg_class c on c.oid=t.tgrelid where c.relnamespace='public'::regnamespace and not t.tgisinternal
  union all select 'column',c.relname||'.'||a.attname from pg_attribute a join pg_class c on c.oid=a.attrelid where c.relnamespace='public'::regnamespace and a.attnum>0 and not a.attisdropped
  union all select 'marker',r.nome from referencia r where r.tipo='marker' and exists(select from funcoes f where strpos(f.prosrc,r.nome)>0)
@@ -1547,11 +1520,19 @@ $ref$,E'[\r\n]+') as partes(linha)
  select fase,jsonb_agg(tipo||' '||nome order by tipo,nome) itens from faltas group by fase
 )
 select jsonb_build_object(
+ 'fase395_sicoob',coalesce((select case
+ when strpos(prosrc,'arredondamento_sicoob_395')>0 then 'Marcador presente'
+ when strpos(prosrc,'v is distinct from round(n+m-ds-a,2)')>0
+ and strpos(prosrc,'update contas_receber set acrescimo=coalesce(acrescimo,0)+m where id=t.id;')>0
+ and strpos(prosrc,'v-round(n+m-ds-a,2)=0.01')=0 then 'Versão anterior compatível com fase 395'
+ else 'Revisar função antes de aplicar' end from pg_proc where oid=to_regprocedure('public.sicoob_liqui_receber_359(public.sicoob_liqui_jobs_359,uuid,jsonb)')),'Verificar fase 359'),
+ 'fase265_prepara_266',to_regprocedure('public.contexto_homologacao_forecast_265(uuid)') is not null,
+ 'indicadores_retirados_pela_fase264',28,
  'versao_referencia','1.83.0','arquivos_sql',334,'fases_com_sql',329,
  'fases_com_indicadores',(select count(distinct fase) from referencia),
  'indicadores_verificados',(select count(*) from referencia),
  'indicadores_ausentes',(select count(*) from faltas),
  'revisar_por_fase',coalesce((select jsonb_object_agg(fase,itens) from grupos),'{}'::jsonb),
- 'fases_sql_sem_indicador_direto',array[8,30,43,51,53,56,65,66,67,69,73,78,85,88,89,101,102,103,105,110,112,114,115,116,118,122,124,127,129,130,136,137,139,140,141,144,147,148,149,150,151,153,159,160,161,163,166,167,168,176,177,178,179,180,181,182,183,184,185,187,200,207,231,234,240,249,263,290,291,293,301,303,307,308,327,338,340,346,347,349,367,368,369,377,383],
+ 'fases_sql_sem_indicador_direto',array[8,30,43,51,53,56,65,66,67,69,73,78,85,88,89,101,102,103,105,110,112,114,115,116,118,122,124,127,129,130,136,137,139,140,141,144,147,148,149,150,151,153,159,160,161,163,166,167,168,176,177,178,179,180,181,182,183,184,185,187,200,207,231,234,240,249,257,258,259,260,263,290,291,293,301,303,307,308,327,338,340,346,347,349,367,368,369,377,383],
  'nota','Triagem por nomes e marcadores. Revisar substituições, permissões e dados separadamente.'
 ) diagnostico;
