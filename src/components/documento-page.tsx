@@ -348,8 +348,9 @@ export function DocumentoPage({
   const representanteNome = (id: unknown) =>
     String(representantes.data?.find((r) => r["id"] === id)?.["nome"] ?? "—");
 
+  const podeEntrada = permissoes.pode("pedidos_entrada");
   const formas = useQuery({
-    queryKey: [...["formas_pagamento", "options"], getModalidade()],
+    queryKey: [...["formas_pagamento", "options"], getModalidade(), user?.id, podeEntrada],
     enabled: !!client,
     queryFn: async () => {
       const { data, error } = await client!
@@ -358,7 +359,7 @@ export function DocumentoPage({
         .eq("ativo", true)
         .order("nome");
       if (error) throw new Error(error.message);
-      return (data ?? []) as Row[];
+      return ((data ?? []) as Row[]).filter((f) => podeEntrada || !f["com_entrada_404"]);
     },
   });
 
@@ -727,6 +728,8 @@ export function DocumentoPage({
       } else {
         payload["rota_id"] = header["rota"] || null;
         payload["previsao_entrega"] = header["previsao"] || null;
+        if (header["forma"] && !formas.data?.some((f) => f["id"] === header["forma"]))
+          throw new Error("Selecione uma forma de pagamento disponível.");
         payload["forma_pagamento_id"] = header["forma"] || null;
         payload["representante_id"] =
           header["representante"] ||
@@ -877,6 +880,8 @@ export function DocumentoPage({
   const savePagamento = useMutation({
     mutationFn: async () => {
       if (!doc) throw new Error("Selecione um documento");
+      if (pagamentoRestrito || (pagamento["forma"] && !formaSelecionada))
+        throw new Error("Condição de pagamento restrita.");
       const patch: Record<string, unknown> = {
         forma_pagamento_id: pagamento["forma"] ?? doc["forma_pagamento_id"] ?? null,
         frete_valor: Number(pagamento["frete"] ?? doc["frete_valor"] ?? 0),
@@ -948,7 +953,9 @@ export function DocumentoPage({
 
   const mesmaForma =
     pagamento["forma"] === undefined || pagamento["forma"] === doc?.["forma_pagamento_id"];
+  const pagamentoRestrito = !!doc?.["com_entrada_404"] && !podeEntrada;
   const comEntrada =
+    podeEntrada &&
     config.table === "pedidos" &&
     !!formaSelecionada &&
     (mesmaForma && doc?.["com_entrada_404"] != null
@@ -2312,10 +2319,18 @@ export function DocumentoPage({
                   </h2>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {ehOrcamento ? "Data da proposta" : config.dateLabel}:{" "}
-                    {dataBr(doc[config.dateField])} · {String(doc["parcelas"])}x ·{" "}
-                    {String(
-                      formas.data?.find((f) => f["id"] === doc["forma_pagamento_id"])?.["nome"] ??
-                        "sem forma de pagamento",
+                    {dataBr(doc[config.dateField])} ·{" "}
+                    {pagamentoRestrito ? (
+                      "Pagamento restrito"
+                    ) : (
+                      <>
+                        {String(doc["parcelas"])}x ·{" "}
+                        {String(
+                          formas.data?.find((f) => f["id"] === doc["forma_pagamento_id"])?.[
+                            "nome"
+                          ] ?? "sem forma de pagamento",
+                        )}
+                      </>
                     )}{" "}
                     ·{" "}
                     {String(
@@ -3151,220 +3166,221 @@ export function DocumentoPage({
               />
             )}
 
-            <div className="rounded-lg border border-border bg-card p-4">
-              <h3 className="text-sm font-semibold">Forma de pagamento</h3>
-              {Number(doc["ciclo_reabertura_289"] ?? 0) > 0 && (
-                <p className="mt-2 rounded border p-2 text-sm">
-                  Pedido reaberto: somente administrador altera a forma de pagamento. Salve a forma
-                  de pagamento e confirme novamente para gerar as novas parcelas; os títulos e
-                  boletos antigos permanecem encerrados.
+            {!pagamentoRestrito && (
+              <div className="rounded-lg border border-border bg-card p-4">
+                <h3 className="text-sm font-semibold">Forma de pagamento</h3>
+                {Number(doc["ciclo_reabertura_289"] ?? 0) > 0 && (
+                  <p className="mt-2 rounded border p-2 text-sm">
+                    Pedido reaberto: somente administrador altera a forma de pagamento. Salve a
+                    forma de pagamento e confirme novamente para gerar as novas parcelas; os títulos
+                    e boletos antigos permanecem encerrados.
+                  </p>
+                )}
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Define as parcelas, os vencimentos e o acréscimo ou desconto aplicado no total.
                 </p>
-              )}
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Define as parcelas, os vencimentos e o acréscimo ou desconto aplicado no total.
-              </p>
-              <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                <div className="space-y-1.5 sm:col-span-2">
-                  <Label>Forma</Label>
-                  <SearchSelect
-                    value={pagamento["forma"] ?? String(doc["forma_pagamento_id"] ?? "")}
-                    onChange={(e) => pickForma(e.target.value)}
-                    disabled={doc["status"] !== "rascunho" || !propostaEditavel}
-                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                  >
-                    <option value="">—</option>
-                    {formas.data?.map((f) => (
-                      <option key={String(f["id"])} value={String(f["id"])}>
-                        {formaLabel(f)}
-                      </option>
-                    ))}
-                  </SearchSelect>
-                </div>
-                <div className="space-y-1.5">
-                  <Label>
-                    {config.table === "pedidos"
-                      ? "Frete manual (R$)"
-                      : "Frete geral adicional (R$)"}
-                  </Label>
-                  <Input
-                    currency
-                    type="number"
-                    step="0.01"
-                    disabled={doc["status"] !== "rascunho" || !propostaEditavel}
-                    value={pagamento["frete"] ?? String(doc["frete_valor"] ?? 0)}
-                    onChange={(e) => setPagamento((s) => ({ ...s, frete: e.target.value }))}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>Desconto (R$)</Label>
-                  <Input
-                    currency
-                    type="number"
-                    step="0.01"
-                    disabled={doc["status"] !== "rascunho" || !propostaEditavel}
-                    value={pagamento["desconto"] ?? String(doc["desconto_valor"] ?? 0)}
-                    onChange={(e) => setPagamento((s) => ({ ...s, desconto: e.target.value }))}
-                  />
-                </div>
-                {config.table === "pedidos" ? (
+                <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label>Forma</Label>
+                    <SearchSelect
+                      value={pagamento["forma"] ?? String(doc["forma_pagamento_id"] ?? "")}
+                      onChange={(e) => pickForma(e.target.value)}
+                      disabled={doc["status"] !== "rascunho" || !propostaEditavel}
+                      className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                    >
+                      <option value="">—</option>
+                      {formas.data?.map((f) => (
+                        <option key={String(f["id"])} value={String(f["id"])}>
+                          {formaLabel(f)}
+                        </option>
+                      ))}
+                    </SearchSelect>
+                  </div>
                   <div className="space-y-1.5">
-                    <Label>Comissão (%)</Label>
+                    <Label>
+                      {config.table === "pedidos"
+                        ? "Frete manual (R$)"
+                        : "Frete geral adicional (R$)"}
+                    </Label>
                     <Input
+                      currency
                       type="number"
                       step="0.01"
                       disabled={doc["status"] !== "rascunho" || !propostaEditavel}
-                      value={pagamento["comissao"] ?? String(doc["comissao_percentual"] ?? 0)}
-                      onChange={(e) => setPagamento((s) => ({ ...s, comissao: e.target.value }))}
+                      value={pagamento["frete"] ?? String(doc["frete_valor"] ?? 0)}
+                      onChange={(e) => setPagamento((s) => ({ ...s, frete: e.target.value }))}
                     />
-                    {(() => {
-                      const base = Math.max(
-                        Number(doc["total_itens"] ?? 0) -
-                          Number(pagamento["desconto"] ?? doc["desconto_valor"] ?? 0),
-                        0,
-                      );
-                      const pct =
-                        Number(
-                          String(pagamento["comissao"] ?? doc["comissao_percentual"] ?? 0).replace(
-                            ",",
-                            ".",
-                          ),
-                        ) || 0;
-                      const apurada = Math.round(base * pct) / 100;
-                      return (
-                        <p className="text-xs font-medium text-primary">
-                          Comissão apurada: {brl(apurada)}{" "}
-                          <span className="font-normal text-muted-foreground">
-                            (base {brl(base)})
-                          </span>
-                        </p>
-                      );
-                    })()}
                   </div>
-                ) : null}
-              </div>
-              {comEntrada && (
-                <div className="mt-4 rounded-lg border bg-muted/30 p-3">
-                  <div className="flex flex-wrap items-end gap-3">
-                    <div className="space-y-1">
-                      <Label htmlFor="entrada-pedido">Entrada (R$)</Label>
+                  <div className="space-y-1.5">
+                    <Label>Desconto (R$)</Label>
+                    <Input
+                      currency
+                      type="number"
+                      step="0.01"
+                      disabled={doc["status"] !== "rascunho" || !propostaEditavel}
+                      value={pagamento["desconto"] ?? String(doc["desconto_valor"] ?? 0)}
+                      onChange={(e) => setPagamento((s) => ({ ...s, desconto: e.target.value }))}
+                    />
+                  </div>
+                  {config.table === "pedidos" ? (
+                    <div className="space-y-1.5">
+                      <Label>Comissão (%)</Label>
                       <Input
-                        id="entrada-pedido"
-                        currency
                         type="number"
                         step="0.01"
-                        value={entradaInformada === null ? String(plano.entrada) : entradaTexto}
-                        disabled={
-                          entradaBloqueada ||
-                          doc["status"] !== "rascunho" ||
-                          !propostaEditavel ||
-                          !canWrite ||
-                          savePagamento.isPending
-                        }
-                        onChange={(e) => {
-                          const valor = e.target.value;
-                          setPagamento((s) => ({ ...s, entrada: valor }));
-                        }}
+                        disabled={doc["status"] !== "rascunho" || !propostaEditavel}
+                        value={pagamento["comissao"] ?? String(doc["comissao_percentual"] ?? 0)}
+                        onChange={(e) => setPagamento((s) => ({ ...s, comissao: e.target.value }))}
                       />
+                      {(() => {
+                        const base = Math.max(
+                          Number(doc["total_itens"] ?? 0) -
+                            Number(pagamento["desconto"] ?? doc["desconto_valor"] ?? 0),
+                          0,
+                        );
+                        const pct =
+                          Number(
+                            String(
+                              pagamento["comissao"] ?? doc["comissao_percentual"] ?? 0,
+                            ).replace(",", "."),
+                          ) || 0;
+                        const apurada = Math.round(base * pct) / 100;
+                        return (
+                          <p className="text-xs font-medium text-primary">
+                            Comissão apurada: {brl(apurada)}{" "}
+                            <span className="font-normal text-muted-foreground">
+                              (base {brl(base)})
+                            </span>
+                          </p>
+                        );
+                      })()}
                     </div>
-                    {doc["status"] === "rascunho" && propostaEditavel && (
-                      <Button
-                        variant="outline"
-                        disabled={
-                          entradaBloqueada ||
-                          !canWrite ||
-                          savePagamento.isPending ||
-                          entradaInformada === null
-                        }
-                        onClick={() => setPagamento((s) => ({ ...s, entrada: "auto" }))}
-                      >
-                        Dividir igualmente
-                      </Button>
-                    )}
-                    {plano.valido && (
-                      <p className="pb-2 text-sm font-semibold">
-                        Saldo de {brl(plano.saldo)} em{" "}
-                        {String(formaSelecionada?.["parcelas_padrao"])} parcela(s)
+                  ) : null}
+                </div>
+                {comEntrada && (
+                  <div className="mt-4 rounded-lg border bg-muted/30 p-3">
+                    <div className="flex flex-wrap items-end gap-3">
+                      <div className="space-y-1">
+                        <Label htmlFor="entrada-pedido">Entrada (R$)</Label>
+                        <Input
+                          id="entrada-pedido"
+                          currency
+                          type="number"
+                          step="0.01"
+                          value={entradaInformada === null ? String(plano.entrada) : entradaTexto}
+                          disabled={
+                            entradaBloqueada ||
+                            doc["status"] !== "rascunho" ||
+                            !propostaEditavel ||
+                            !canWrite ||
+                            savePagamento.isPending
+                          }
+                          onChange={(e) => {
+                            const valor = e.target.value;
+                            setPagamento((s) => ({ ...s, entrada: valor }));
+                          }}
+                        />
+                      </div>
+                      {doc["status"] === "rascunho" && propostaEditavel && (
+                        <Button
+                          variant="outline"
+                          disabled={
+                            entradaBloqueada ||
+                            !canWrite ||
+                            savePagamento.isPending ||
+                            entradaInformada === null
+                          }
+                          onClick={() => setPagamento((s) => ({ ...s, entrada: "auto" }))}
+                        >
+                          Dividir igualmente
+                        </Button>
+                      )}
+                      {plano.valido && (
+                        <p className="pb-2 text-sm font-semibold">
+                          Saldo de {brl(plano.saldo)} em{" "}
+                          {String(formaSelecionada?.["parcelas_padrao"])} parcela(s)
+                        </p>
+                      )}
+                    </div>
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      A entrada vence no dia da aprovação e fica em aberto até o recebimento.{" "}
+                      {entradaInformada === null
+                        ? "Valor sugerido pela divisão do total."
+                        : "Entrada fixa."}{" "}
+                      Prévia com base no total salvo, descontados os créditos aplicados.
+                    </p>
+                    {!plano.valido && (
+                      <p role="alert" className="mt-1 text-sm text-destructive">
+                        Informe uma entrada positiva e deixe pelo menos R$ 0,01 para cada parcela do
+                        saldo.
                       </p>
                     )}
                   </div>
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    A entrada vence no dia da aprovação e fica em aberto até o recebimento.{" "}
-                    {entradaInformada === null
-                      ? "Valor sugerido pela divisão do total."
-                      : "Entrada fixa."}{" "}
-                    Prévia com base no total salvo, descontados os créditos aplicados.
+                )}
+                {(config.table !== "pedidos" || pagamentoAlterado || savePagamento.isPending) && (
+                  <Button
+                    className="mt-3"
+                    onClick={() => savePagamento.mutate()}
+                    disabled={
+                      doc["status"] !== "rascunho" ||
+                      !propostaEditavel ||
+                      savePagamento.isPending ||
+                      !canWrite
+                    }
+                  >
+                    {savePagamento.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
+                    {ehOrcamento ? "Salvar condições da proposta" : "Salvar pagamento"}
+                  </Button>
+                )}
+
+                {ehOrcamento && (
+                  <p className="mt-3 text-xs text-muted-foreground">
+                    Simulação dos prazos para aceite hoje. Os vencimentos reais serão definidos após
+                    a conversão e confirmação do pedido.
                   </p>
-                  {!plano.valido && (
-                    <p role="alert" className="mt-1 text-sm text-destructive">
-                      Informe uma entrada positiva e deixe pelo menos R$ 0,01 para cada parcela do
-                      saldo.
-                    </p>
-                  )}
-                </div>
-              )}
-              {(config.table !== "pedidos" || pagamentoAlterado || savePagamento.isPending) && (
-                <Button
-                  className="mt-3"
-                  onClick={() => savePagamento.mutate()}
-                  disabled={
-                    doc["status"] !== "rascunho" ||
-                    !propostaEditavel ||
-                    savePagamento.isPending ||
-                    !canWrite
-                  }
-                >
-                  {savePagamento.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
-                  {ehOrcamento ? "Salvar condições da proposta" : "Salvar pagamento"}
-                </Button>
-              )}
-
-              {ehOrcamento && (
-                <p className="mt-3 text-xs text-muted-foreground">
-                  Simulação dos prazos para aceite hoje. Os vencimentos reais serão definidos após a
-                  conversão e confirmação do pedido.
-                </p>
-              )}
-              {config.table === "pedidos" && !ehOrcamento && (
-                <p className="mt-3 text-xs text-muted-foreground">
-                  {datasPedido.error
-                    ? "Não foi possível carregar a data base dos vencimentos."
-                    : datasPedido.data?.data_aprovacao
-                      ? `Prazos contados da aprovação em ${dataBr(datasPedido.data.data_aprovacao)}. Parcelas já emitidas mantêm os vencimentos registrados.`
-                      : "Simulação considerando aprovação hoje. Os vencimentos reais contarão da data em que o pedido for aprovado."}
-                </p>
-              )}
-              {comEntrada && !plano.valido ? null : previaParcelas.length > 0 ? (
-                <div className="mt-4 overflow-hidden rounded-md border border-border">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="w-24">Parcela</TableHead>
-                        <TableHead>Vencimento</TableHead>
-                        <TableHead className="text-right">Valor</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {previaParcelas.map((p) => (
-                        <TableRow key={p.parcela}>
-                          <TableCell>
-                            {comEntrada && p.parcela === 1
-                              ? "Entrada"
-                              : String(doc?.["numero"] ?? "") + "/" + p.parcela}
-                          </TableCell>
-
-                          <TableCell>{dataBr(p.vencimento)}</TableCell>
-                          <TableCell className="text-right">{brl(p.valor)}</TableCell>
+                )}
+                {config.table === "pedidos" && !ehOrcamento && (
+                  <p className="mt-3 text-xs text-muted-foreground">
+                    {datasPedido.error
+                      ? "Não foi possível carregar a data base dos vencimentos."
+                      : datasPedido.data?.data_aprovacao
+                        ? `Prazos contados da aprovação em ${dataBr(datasPedido.data.data_aprovacao)}. Parcelas já emitidas mantêm os vencimentos registrados.`
+                        : "Simulação considerando aprovação hoje. Os vencimentos reais contarão da data em que o pedido for aprovado."}
+                  </p>
+                )}
+                {comEntrada && !plano.valido ? null : previaParcelas.length > 0 ? (
+                  <div className="mt-4 overflow-hidden rounded-md border border-border">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="w-24">Parcela</TableHead>
+                          <TableHead>Vencimento</TableHead>
+                          <TableHead className="text-right">Valor</TableHead>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              ) : (
-                <p className="mt-4 text-xs text-muted-foreground">
-                  Escolha a forma de pagamento para ver as parcelas e vencimentos.
-                </p>
-              )}
-            </div>
+                      </TableHeader>
+                      <TableBody>
+                        {previaParcelas.map((p) => (
+                          <TableRow key={p.parcela}>
+                            <TableCell>
+                              {comEntrada && p.parcela === 1
+                                ? "Entrada"
+                                : String(doc?.["numero"] ?? "") + "/" + p.parcela}
+                            </TableCell>
+
+                            <TableCell>{dataBr(p.vencimento)}</TableCell>
+                            <TableCell className="text-right">{brl(p.valor)}</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                ) : (
+                  <p className="mt-4 text-xs text-muted-foreground">
+                    Escolha a forma de pagamento para ver as parcelas e vencimentos.
+                  </p>
+                )}
+              </div>
+            )}
             {config.table === "pedidos" && (
               <MargemPedido key={`margem-${String(doc["id"])}`} pedido={doc} />
             )}

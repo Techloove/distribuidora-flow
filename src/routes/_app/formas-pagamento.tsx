@@ -1,3 +1,4 @@
+import { useSupabase } from "@/lib/supabase-provider";
 import { useCentro } from "@/lib/centro-store";
 import { usePrazoPadraoLoja } from "@/lib/prazo-padrao-loja";
 import { createFileRoute } from "@tanstack/react-router";
@@ -67,19 +68,31 @@ const fields: CrudField[] = [
 ];
 
 function FormasPagamentoPage() {
+  const admin = useSupabase().roles.includes("admin");
   const { centro } = useCentro();
   const prazo = usePrazoPadraoLoja(centro);
   return (
     <ErpLayout
       title="Formas de pagamento"
-      description="Prazos contados da aprovação do pedido. Exemplo: boleto 20/40/60 = 3 parcelas, primeira em 20 dias e intervalo de 20 dias. Para Entrada + 30/60/90, marque Entrada editável na venda e informe 3 parcelas, primeira em 30 dias e intervalo de 30. A entrada vence na aprovação. Limite de 35 parcelas além da entrada."
+      description={
+        "Prazos contados da aprovação do pedido. Exemplo: boleto 20/40/60 = 3 parcelas, primeira em 20 dias e intervalo de 20 dias." +
+        (admin
+          ? " Para Entrada + 30/60/90, marque Entrada editável na venda e informe 3 parcelas, primeira em 30 dias e intervalo de 30. A entrada vence na aprovação. Limite de 35 parcelas além da entrada."
+          : "")
+      }
     >
       {centro && prazo.isPending ? (
         <p>Carregando intervalo padrão da loja…</p>
       ) : (
         <CrudPage
           table="formas_pagamento"
-          fields={fields}
+          fields={
+            admin
+              ? fields
+              : fields
+                  .filter((f) => f.name !== "com_entrada_404")
+                  .map((f) => (f.name === "parcelas_padrao" ? { ...f, label: "Parcelas" } : f))
+          }
           defaultValues={{ com_entrada_404: false, intervalo_dias: String(prazo.data ?? 30) }}
           orderBy="nome"
           emptyLabel="Nenhuma forma de pagamento cadastrada ainda."

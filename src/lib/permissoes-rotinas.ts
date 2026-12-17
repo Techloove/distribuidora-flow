@@ -19,6 +19,7 @@ export const ACOES_ROTINAS = {
   pedidos_dispensar_margem: "/pedidos",
   pedidos_dispensar_estoque: "/pedidos",
   pedidos_aprovacao_automatica: "/pedidos",
+  pedidos_entrada: "/pedidos",
   pedidos_criar: "/pedidos",
   pedidos_itens_editar: "/pedidos",
   pedidos_confirmar: "/pedidos",
@@ -124,7 +125,7 @@ export function usePermissoesRotinas() {
       acesso.pode(ACOES_ROTINAS[acao]) &&
       (total || !CAPACIDADES[acao] || roles.some((role) => CAPACIDADES[acao]!.includes(role))) &&
       (roles.includes("admin") ||
-        (total && acao !== "comissoes_pagar") ||
+        (total && acao !== "comissoes_pagar" && acao !== "pedidos_entrada") ||
         (!carregando && (q.data ?? []).includes(acao))),
   };
 }

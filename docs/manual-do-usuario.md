@@ -1,6 +1,6 @@
 # Manual do usuário — Caparaó System
 
-Versão 1.84.0 · 2026-12-17
+Versão 1.85.0 · 2026-12-17
 
 Este manual orienta o uso; não concede acesso aos módulos. Consulte a versão atual em Ajuda → Manual do usuário no sistema.
 
@@ -148,7 +148,7 @@ Configure condições comerciais e confira sua aplicação no pedido.
 1. Em Promoção, escolha a campanha e edite os produtos, preços e período de validade na mesma área de trabalho.
 2. Confira loja, vigência e condições da campanha antes de ativar.
 3. Cadastre as formas de pagamento e suas condições de parcelamento no módulo correspondente. Com uma loja selecionada, uma nova condição sugere o intervalo padrão configurado nessa loja. Você pode ajustar esse valor antes de salvar; condições já cadastradas mantêm seus prazos.
-4. Para vender com entrada, crie uma forma de pagamento e marque Entrada editável na venda. Informe somente as parcelas do saldo (até 35). Para Entrada + 30/60/90, use 3 parcelas, primeira em 30 dias e intervalo de 30. No pedido ou orçamento, informe o valor no campo Entrada e salve o pagamento. Dividir igualmente restaura a sugestão automática. Na confirmação, a entrada fica em aberto com vencimento na data de aprovação. Registre o recebimento em Contas a Receber. A fase 404 é necessária.
+4. Após instalar a fase 405, somente administradores cadastram condições com entrada e podem usá-las por padrão. Em Usuários e Papéis, habilite Usar condição com entrada em Pedidos para o papel Representante ou como exceção individual. A exceção prevalece sobre o grupo. Mantenha o acesso ao menu Pedidos. Para vender com entrada, crie uma forma de pagamento e marque Entrada editável na venda. Informe somente as parcelas do saldo (até 35). Para Entrada + 30/60/90, use 3 parcelas, primeira em 30 dias e intervalo de 30. No pedido ou orçamento, informe o valor no campo Entrada e salve o pagamento. Dividir igualmente restaura a sugestão automática. Na confirmação, a entrada fica em aberto com vencimento na data de aprovação. Registre o recebimento em Contas a Receber. A fase 404 é necessária.
 5. Ao montar o pedido, confira o preço aplicado, descontos, parcelas e total antes de confirmar.
 
 Cuidados:
@@ -640,6 +640,13 @@ Cuidados:
 ## Histórico de versões
 
 Notas preservadas desde a primeira versão numerada. Consulte as instruções atuais para operar o sistema.
+
+### v1.85.0 · 2026-12-17 · Controlar o acesso às condições com entrada
+
+Motivo da atualização: Reservar a condição com entrada aos administradores e permitir liberações específicas nas vendas.
+
+- Após instalar a fase 405, administradores podem liberar Usar condição com entrada para o papel Representante ou por usuário em Usuários e Papéis. A exceção individual prevalece.
+- Somente administradores configuram essas condições. Pedidos e títulos já gravados são preservados.
 
 ### v1.84.0 · 2026-12-17 · Entrada editável nas condições de pagamento de vendas
 

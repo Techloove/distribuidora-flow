@@ -85,7 +85,9 @@ export function MenusPorPerfil() {
     atual.isError ||
     catalogo.isPending ||
     catalogo.isError;
-  const itens = catalogo.data ?? [];
+  const itens = (catalogo.data ?? []).filter(
+    (p) => p.codigo !== "pedidos_entrada" || papel === "representante",
+  );
   const grupos = [
     ...MODULOS.map((m) => ({ path: m.path, label: m.label, grupo: m.grupo })),
     { path: "", label: "Outras ações financeiras e herdadas", grupo: "Permissões" },

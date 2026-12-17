@@ -1,3 +1,4 @@
+import { usePermissoesRotinas } from "@/lib/permissoes-rotinas";
 import { RevisarClienteDelegado } from "@/components/revisar-cliente-delegado";
 import { cpfCnpjBr } from "@/lib/formatacao";
 import { salvarRevisaoCadastroCliente } from "@/lib/revisao-cadastro-cliente";
@@ -260,7 +261,8 @@ function naoSoRepresentante(form: Record<string, string | boolean>) {
 function PessoasPage() {
   const { pessoa, cliente, fornecedor, pedido, pendencia } = Route.useSearch();
   const filtroComercial = PENDENCIAS_COMERCIAIS_CLIENTE.find((p) => p.filtro === pendencia);
-  const { client, roles } = useSupabase();
+  const { client, roles, user } = useSupabase();
+  const podeEntrada = usePermissoesRotinas().pode("pedidos_entrada");
   const lojas = useCentrosPermitidos();
   const representante = roles.includes("representante") && !roles.includes("admin");
 
@@ -291,15 +293,14 @@ function PessoasPage() {
   });
 
   const formas = useQuery({
-    queryKey: [...["formas_pagamento", "pessoas"], getModalidade()],
+    queryKey: [...["formas_pagamento", "pessoas"], getModalidade(), user?.id, podeEntrada],
     enabled: !!client,
     queryFn: async () => {
-      const { data, error } = await client!
-        .from("formas_pagamento")
-        .select("id, nome, ativo")
-        .order("nome");
+      const { data, error } = await client!.from("formas_pagamento").select("*").order("nome");
       if (error) throw new Error(error.message);
-      return (data ?? []).filter((f) => f["ativo"] !== false);
+      return (data ?? []).filter(
+        (f) => f["ativo"] !== false && (podeEntrada || !f["com_entrada_404"]),
+      );
     },
   });
 

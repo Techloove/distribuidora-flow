@@ -409,6 +409,8 @@ export function CrudPage({
   }, [query.data, decorate, searchColumns]);
   const rows = useMemo(() => {
     let list = preparados.list;
+    if (table === "formas_pagamento" && !roles.includes("admin"))
+      list = list.filter((r) => !r["com_entrada_404"]);
     if (table !== "produtos" && centro && list.some((r) => "centro_id" in r)) {
       list = list.filter(
         (r) => r["centro_id"] === centro || (!r["centro_id"] && r["loja_pendente"] !== true),
@@ -442,7 +444,7 @@ export function CrudPage({
     return list.filter((row) =>
       preparados.textos(row).some((texto) => correspondeBuscaPreparada(texto, busca)),
     );
-  }, [preparados, search, centro, filterFields, filtros, table]);
+  }, [preparados, search, centro, filterFields, filtros, table, roles]);
 
   function openCreate() {
     setViewing(false);

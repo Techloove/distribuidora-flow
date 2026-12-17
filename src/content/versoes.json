@@ -1,5 +1,15 @@
 [
   {
+    "versao": "1.85.0",
+    "data": "2026-12-17",
+    "titulo": "Controlar o acesso às condições com entrada",
+    "motivo": "Reservar a condição com entrada aos administradores e permitir liberações específicas nas vendas.",
+    "novidades": [
+      "Após instalar a fase 405, administradores podem liberar Usar condição com entrada para o papel Representante ou por usuário em Usuários e Papéis. A exceção individual prevalece.",
+      "Somente administradores configuram essas condições. Pedidos e títulos já gravados são preservados."
+    ]
+  },
+  {
     "versao": "1.84.0",
     "data": "2026-12-17",
     "titulo": "Entrada editável nas condições de pagamento de vendas",

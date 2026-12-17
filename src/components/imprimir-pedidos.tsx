@@ -1,3 +1,4 @@
+import { usePermissoesRotinas } from "@/lib/permissoes-rotinas";
 import { lerPaginas } from "@/lib/paginacao";
 import { identidadeLoja } from "@/lib/identidade-loja";
 import { useRef, useState } from "react";
@@ -25,6 +26,7 @@ export function ImprimirPedidos({
   compact?: boolean;
 }) {
   const { client } = useSupabase();
+  const podeEntrada = usePermissoesRotinas().pode("pedidos_entrada");
   const [loading, setLoading] = useState(false);
   const [html, setHtml] = useState("");
   const [titulo, setTitulo] = useState("Impressão de pedidos");
@@ -169,7 +171,10 @@ export function ImprimirPedidos({
       });
       const find = (rows: PrintRow[], id: unknown) => rows.find((r) => r["id"] === id) ?? {};
       const dados: PedidoImpressao[] = pedidos.map((pedido) => ({
-        pedido,
+        pedido:
+          pedido["com_entrada_404"] && !podeEntrada
+            ? { ...pedido, com_entrada_404: false, entrada_valor_404: null, parcelas: null }
+            : pedido,
         cliente: find(clientesImpressao, pedido["cliente_id"]),
         empresa: identidadeLoja(
           find(centros, pedido["centro_id"]),
@@ -178,7 +183,10 @@ export function ImprimirPedidos({
         centro: find(centros, pedido["centro_id"]),
         representante: find(representantes, pedido["representante_id"]),
         rota: find(rotas, pedido["rota_id"]),
-        forma: find(formas, pedido["forma_pagamento_id"]),
+        forma:
+          pedido["com_entrada_404"] && !podeEntrada
+            ? {}
+            : find(formas, pedido["forma_pagamento_id"]),
         itens: linhas
           .filter((i) => i["pedido_id"] === pedido["id"])
           .map((item) => ({ item, produto: find(produtos, item["produto_id"]) })),

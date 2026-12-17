@@ -109,7 +109,11 @@ function EditorPermissoes({ usuario }: { usuario: string }) {
         As exceções individuais são destinadas aos papéis operacionais e representantes.
       </p>
     );
-  const itens = (catalogo.data ?? []).filter((p) => correspondePermissao(p, busca));
+  const itens = (catalogo.data ?? []).filter(
+    (p) =>
+      (p.codigo !== "pedidos_entrada" || q.data.papeis.includes("representante")) &&
+      correspondePermissao(p, busca),
+  );
   return (
     <div className="space-y-3">
       <p className="text-xs text-muted-foreground">
