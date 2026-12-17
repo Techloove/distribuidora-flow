@@ -572,6 +572,13 @@ export function CrudPage({
         }
       }
 
+      // Formas sem entrada continuam editáveis antes da instalação da fase 404.
+      if (table === "formas_pagamento") {
+        if (!payload["com_entrada_404"] && !editing?.["com_entrada_404"])
+          delete payload["com_entrada_404"];
+        if (payload["com_entrada_404"] && Number(payload["parcelas_padrao"]) > 35)
+          throw new Error("Com entrada, informe até 35 parcelas para o saldo.");
+      }
       if (editing && saveExisting) {
         await saveExisting(payload, editing);
       } else if (editing) {

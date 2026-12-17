@@ -1,5 +1,14 @@
 [
   {
+    "versao": "1.84.0",
+    "data": "2026-12-17",
+    "titulo": "Entrada editável nas condições de pagamento de vendas",
+    "motivo": "Permitir que o cliente escolha o valor da entrada sem alterar os prazos do restante da venda.",
+    "novidades": [
+      "Após instalar a fase 404, marque Entrada editável na venda em Formas de pagamento. Pedidos e orçamentos sugerem a divisão igual e permitem uma entrada fixa. A confirmação gera a entrada em aberto e parcela o saldo após créditos."
+    ]
+  },
+  {
     "versao": "1.83.4",
     "data": "2026-12-16",
     "titulo": "Quantidade e valor dos vencidos ao consultar liquidados",

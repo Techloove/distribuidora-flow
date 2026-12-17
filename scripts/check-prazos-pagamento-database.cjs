@@ -107,6 +107,76 @@ insert into estoque_saldos(produto_id,centro_id,quantidade) values('${id(20)}','
     );
     await db.exec(sql);
     await db.exec(sql);
+    // Reproduz a base da aprovação e executa a confirmação real dentro de uma transação isolada.
+    await db.exec(`begin;
+      create function has_role(uuid,text) returns boolean language sql as $$select false$$;
+      alter table pedidos add column ciclo_reabertura_289 int default 0, add column frete_valor numeric, add column desconto_valor numeric;
+      alter table formas_pagamento add column ativo boolean default true;
+      create table pedido_comissao_aprovacoes_305(pedido_id uuid,ciclo int,aprovada_em timestamptz);
+      insert into pedido_comissao_aprovacoes_305 values('${id(30)}',0,'2026-12-16 14:00:00+00');
+      update pedidos set total_liquido=10000;
+      update formas_pagamento set dias_primeira_parcela=30, intervalo_dias=30;
+    `);
+    await load("fase81_hardening_crud_pedidos.sql", "atualizar_pedido_comercial");
+    await load("fase12_custo_markup_parcelas.sql", "aplicar_parcelas_forma");
+    await db.exec(
+      "create trigger trg_parcelas_forma_pedidos before insert or update of forma_pagamento_id on pedidos for each row execute function aplicar_parcelas_forma()",
+    );
+    const fase306 = fs.readFileSync(
+      path.join(root, "db/fase306_datas_pedido_vencimento_aprovacao.sql"),
+      "utf8",
+    );
+    const ini306 = fase306.indexOf("do $$declare d text;alterado text;begin");
+    await db.exec(
+      fase306.slice(
+        ini306,
+        fase306.indexOf(" select pg_get_functiondef('public.confirmar_pedido", ini306),
+      ) + " end $$;",
+    );
+    await load("fase381_negociacao_preco_item.sql", "negociar_preco_item_381");
+    const fase404 = fs
+      .readFileSync(path.join(root, "db/fase404_entrada_pedido.sql"), "utf8")
+      .replace(/^begin;|^commit;/gm, "");
+    await db.exec(fase404);
+    await db.exec(fase404);
+    await db.exec("update formas_pagamento set com_entrada_404=true");
+    const salvar = (entrada) =>
+      db.query("select salvar_pagamento_404($1,$2,0,0,0,$3)", [id(30), id(70), entrada]);
+    await db.exec("savepoint invalida");
+    await assert.rejects(salvar(10000), /entrada positiva/);
+    await db.exec("rollback to invalida");
+    for (const [entrada, esperado] of [
+      [null, [2500, 2500, 2500, 2500]],
+      [5000, [5000, 1666.67, 1666.67, 1666.66]],
+    ]) {
+      await db.exec("savepoint exemplo");
+      await salvar(entrada);
+      await db.query("select confirmar_pedido($1)", [id(30)]);
+      await db.query("select confirmar_pedido($1)", [id(30)]);
+      assert.deepEqual(await dates(), ["2026-12-16", "2027-01-15", "2027-02-14", "2027-03-16"]);
+      assert.deepEqual(
+        (await rows("select valor from contas_receber where status='aberto' order by parcela")).map(
+          (r) => Number(r.valor),
+        ),
+        esperado,
+      );
+      await db.exec("rollback to exemplo");
+    }
+    await salvar(5000);
+    await db.exec("update formas_pagamento set com_entrada_404=false");
+    await db.query("select atualizar_pedido_comercial($1,$2,0,0,0)", [id(30), id(70)]);
+    assert.deepEqual(
+      (await rows("select com_entrada_404,entrada_valor_404,parcelas from pedidos"))[0],
+      { com_entrada_404: false, entrada_valor_404: null, parcelas: 3 },
+    );
+    assert.match(
+      (await rows("select prosrc from pg_proc where proname='negociar_preco_item_381'"))[0].prosrc,
+      /valor_parcela_404/,
+    );
+    await db.exec("rollback");
+    console.log(
+      "OK fase404: entrada automática, fixa, rejeição de saldo nulo, aprovação, vencimentos e idempotência.",
+    );
     const [{ definition }] = await rows(
       "select pg_get_functiondef('confirmar_pedido(uuid)'::regprocedure) definition",
     );

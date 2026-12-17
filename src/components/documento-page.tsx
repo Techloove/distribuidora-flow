@@ -1,3 +1,4 @@
+import { planoEntrada } from "@/lib/entrada-pedido";
 import { representantePadraoDocumento } from "@/lib/representante-documento";
 import { NegociarPrecoItem } from "@/components/negociar-preco-item";
 import { lerDatasPedido } from "@/lib/datas-pedido-consulta";
@@ -353,9 +354,7 @@ export function DocumentoPage({
     queryFn: async () => {
       const { data, error } = await client!
         .from("formas_pagamento")
-        .select(
-          "id, nome, parcelas_padrao, dias_primeira_parcela, intervalo_dias, taxa_percentual, desconto_percentual",
-        )
+        .select("*")
         .eq("ativo", true)
         .order("nome");
       if (error) throw new Error(error.message);
@@ -889,13 +888,26 @@ export function DocumentoPage({
         );
       }
       if (config.table === "pedidos") {
-        const { error } = await client!.rpc("atualizar_pedido_comercial", {
-          _pedido_id: String(doc["id"]),
-          _forma_pagamento_id: String(patch["forma_pagamento_id"]),
-          _frete_valor: Number(patch["frete_valor"] ?? 0),
-          _desconto_valor: Number(patch["desconto_valor"] ?? 0),
-          _comissao_percentual: Number(patch["comissao_percentual"] ?? 0),
-        });
+        if (
+          comEntrada &&
+          (pagamento["entrada"] === "" ||
+            (entradaInformada !== null &&
+              (!Number.isFinite(entradaInformada) ||
+                entradaInformada <= 0 ||
+                Number(entradaInformada.toFixed(2)) !== entradaInformada)))
+        )
+          throw new Error("Informe o valor da entrada ou escolha Dividir igualmente.");
+        const { error } = await client!.rpc(
+          comEntrada ? "salvar_pagamento_404" : "atualizar_pedido_comercial",
+          {
+            ...(comEntrada ? { _entrada: entradaInformada } : {}),
+            _pedido_id: String(doc["id"]),
+            _forma_pagamento_id: String(patch["forma_pagamento_id"]),
+            _frete_valor: Number(patch["frete_valor"] ?? 0),
+            _desconto_valor: Number(patch["desconto_valor"] ?? 0),
+            _comissao_percentual: Number(patch["comissao_percentual"] ?? 0),
+          },
+        );
         if (error) throw new Error(error.message);
       } else {
         const { error } = await client!.rpc("atualizar_compra_comercial", {
@@ -922,13 +934,41 @@ export function DocumentoPage({
   });
 
   function pickForma(id: string) {
-    setPagamento((s) => ({ ...s, forma: id }));
+    setPagamento((s) => {
+      const novo: Record<string, string> = { ...s, forma: id };
+      delete novo["entrada"];
+      return novo;
+    });
   }
 
   const formaSelecionada =
     formas.data?.find(
       (f) => f["id"] === (pagamento["forma"] ?? doc?.["forma_pagamento_id"] ?? ""),
     ) ?? null;
+
+  const mesmaForma =
+    pagamento["forma"] === undefined || pagamento["forma"] === doc?.["forma_pagamento_id"];
+  const comEntrada =
+    config.table === "pedidos" &&
+    !!formaSelecionada &&
+    (mesmaForma && doc?.["com_entrada_404"] != null
+      ? !!doc["com_entrada_404"]
+      : !!formaSelecionada["com_entrada_404"]);
+  const entradaSalva = mesmaForma ? doc?.["entrada_valor_404"] : null;
+  const entradaBloqueada =
+    Number(doc?.["ciclo_reabertura_289"] ?? 0) > 0 && !roles.includes("admin");
+  const entradaTexto =
+    pagamento["entrada"] ?? (entradaSalva == null ? "auto" : String(entradaSalva));
+  const entradaInformada = entradaTexto === "auto" ? null : Number(entradaTexto);
+  const creditosUsados = (creditoAplicadoPedido.data ?? [])
+    .filter((c) => ["reservado", "aplicado"].includes(String(c["status"])))
+    .reduce((s, c) => s + Number(c["valor"]), 0);
+  const saldoVenda = Number(doc?.["total_liquido"] ?? 0) - creditosUsados;
+  const plano = planoEntrada(
+    saldoVenda,
+    Number(formaSelecionada?.["parcelas_padrao"] ?? 1),
+    entradaInformada,
+  );
 
   /** Prévia das parcelas conforme a forma de pagamento escolhida. */
   const previaParcelas = (() => {
@@ -948,6 +988,7 @@ export function DocumentoPage({
           ? hojeSaoPaulo()
           : datasPedido.data!.data_base_previa
         : String(doc[config.dateField] ?? hojeSaoPaulo()).slice(0, 10);
+    if (comEntrada) return plano.parcelas(base, dias1, intervalo);
     const valor = Math.round((total / qtd) * 100) / 100;
     let saldo = total;
     const list: { parcela: number; valor: number; vencimento: string }[] = [];
@@ -1107,6 +1148,10 @@ export function DocumentoPage({
           throw new Error(
             "Aguarde o salvamento dos itens e salve as alterações de pagamento antes de confirmar.",
           );
+        if (comEntrada && !creditoAplicadoPedido.isSuccess)
+          throw new Error("Aguarde a conferência dos créditos do pedido.");
+        if (comEntrada && !plano.valido)
+          throw new Error("Revise o valor da entrada e o saldo das parcelas.");
         const pendencias = conferirPedido(doc as PedidoConferencia, itens.data ?? []);
         if (pendencias.length) throw new Error(pendencias.join(" "));
         if (!doc["centro_id"]) throw new Error("Informe o centro de custo do pedido");
@@ -1434,6 +1479,10 @@ export function DocumentoPage({
   const pagamentoAlterado =
     !!doc &&
     Object.entries(pagamento).some(([key, value]) => {
+      if (key === "entrada")
+        return value === "auto"
+          ? entradaSalva != null
+          : entradaSalva == null || Number(value) !== Number(entradaSalva);
       const column = {
         forma: "forma_pagamento_id",
         frete: "frete_valor",
@@ -1465,6 +1514,7 @@ export function DocumentoPage({
     const acr = Number(f["taxa_percentual"] ?? 0);
     const desc = Number(f["desconto_percentual"] ?? 0);
     const extras = [
+      config.table === "pedidos" && f["com_entrada_404"] ? "com entrada" : "",
       acr > 0 ? `+${acr.toLocaleString("pt-BR")}%` : "",
       desc > 0 ? `−${desc.toLocaleString("pt-BR")}%` : "",
     ].filter(Boolean);
@@ -3192,6 +3242,66 @@ export function DocumentoPage({
                   </div>
                 ) : null}
               </div>
+              {comEntrada && (
+                <div className="mt-4 rounded-lg border bg-muted/30 p-3">
+                  <div className="flex flex-wrap items-end gap-3">
+                    <div className="space-y-1">
+                      <Label htmlFor="entrada-pedido">Entrada (R$)</Label>
+                      <Input
+                        id="entrada-pedido"
+                        currency
+                        type="number"
+                        step="0.01"
+                        value={entradaInformada === null ? String(plano.entrada) : entradaTexto}
+                        disabled={
+                          entradaBloqueada ||
+                          doc["status"] !== "rascunho" ||
+                          !propostaEditavel ||
+                          !canWrite ||
+                          savePagamento.isPending
+                        }
+                        onChange={(e) => {
+                          const valor = e.target.value;
+                          setPagamento((s) => ({ ...s, entrada: valor }));
+                        }}
+                      />
+                    </div>
+                    {doc["status"] === "rascunho" && propostaEditavel && (
+                      <Button
+                        variant="outline"
+                        disabled={
+                          entradaBloqueada ||
+                          !canWrite ||
+                          savePagamento.isPending ||
+                          entradaInformada === null
+                        }
+                        onClick={() => setPagamento((s) => ({ ...s, entrada: "auto" }))}
+                      >
+                        Dividir igualmente
+                      </Button>
+                    )}
+                    {plano.valido && (
+                      <p className="pb-2 text-sm font-semibold">
+                        Saldo de {brl(plano.saldo)} em{" "}
+                        {String(formaSelecionada?.["parcelas_padrao"])} parcela(s)
+                      </p>
+                    )}
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    A entrada vence no dia da aprovação e fica em aberto até o recebimento.{" "}
+                    {entradaInformada === null
+                      ? "Valor sugerido pela divisão do total."
+                      : "Entrada fixa."}{" "}
+                    Prévia com base no total salvo, descontados os créditos aplicados.
+                  </p>
+                  {!plano.valido && (
+                    <p role="alert" className="mt-1 text-sm text-destructive">
+                      Informe uma entrada positiva e deixe pelo menos R$ 0,01 para cada parcela do
+                      saldo.
+                    </p>
+                  )}
+                </div>
+              )}
               {(config.table !== "pedidos" || pagamentoAlterado || savePagamento.isPending) && (
                 <Button
                   className="mt-3"
@@ -3223,7 +3333,7 @@ export function DocumentoPage({
                       : "Simulação considerando aprovação hoje. Os vencimentos reais contarão da data em que o pedido for aprovado."}
                 </p>
               )}
-              {previaParcelas.length > 0 ? (
+              {comEntrada && !plano.valido ? null : previaParcelas.length > 0 ? (
                 <div className="mt-4 overflow-hidden rounded-md border border-border">
                   <Table>
                     <TableHeader>
@@ -3237,7 +3347,9 @@ export function DocumentoPage({
                       {previaParcelas.map((p) => (
                         <TableRow key={p.parcela}>
                           <TableCell>
-                            {String(doc?.["numero"] ?? "")}/{p.parcela}
+                            {comEntrada && p.parcela === 1
+                              ? "Entrada"
+                              : String(doc?.["numero"] ?? "") + "/" + p.parcela}
                           </TableCell>
 
                           <TableCell>{dataBr(p.vencimento)}</TableCell>

@@ -45,7 +45,8 @@ const fields: CrudField[] = [
       { value: "prazo", label: "A prazo" },
     ],
   },
-  { name: "parcelas_padrao", label: "Parcelas", type: "number", inTable: true },
+  { name: "com_entrada_404", label: "Entrada editável na venda", type: "checkbox", inTable: true },
+  { name: "parcelas_padrao", label: "Parcelas (sem a entrada)", type: "number", inTable: true },
   {
     name: "dias_primeira_parcela",
     label: "Dias 1ª parcela",
@@ -71,7 +72,7 @@ function FormasPagamentoPage() {
   return (
     <ErpLayout
       title="Formas de pagamento"
-      description="Prazos contados da aprovação do pedido. Exemplo: boleto 20/40/60 = 3 parcelas, primeira em 20 dias e intervalo de 20 dias. Preencha os campos; o nome é apenas uma identificação."
+      description="Prazos contados da aprovação do pedido. Exemplo: boleto 20/40/60 = 3 parcelas, primeira em 20 dias e intervalo de 20 dias. Para Entrada + 30/60/90, marque Entrada editável na venda e informe 3 parcelas, primeira em 30 dias e intervalo de 30. A entrada vence na aprovação. Limite de 35 parcelas além da entrada."
     >
       {centro && prazo.isPending ? (
         <p>Carregando intervalo padrão da loja…</p>
@@ -79,7 +80,7 @@ function FormasPagamentoPage() {
         <CrudPage
           table="formas_pagamento"
           fields={fields}
-          defaultValues={{ intervalo_dias: String(prazo.data ?? 30) }}
+          defaultValues={{ com_entrada_404: false, intervalo_dias: String(prazo.data ?? 30) }}
           orderBy="nome"
           emptyLabel="Nenhuma forma de pagamento cadastrada ainda."
           searchColumns={["codigo", "nome", "tipo"]}
