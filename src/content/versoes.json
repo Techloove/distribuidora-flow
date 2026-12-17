@@ -1,5 +1,14 @@
 [
   {
+    "versao": "1.85.1",
+    "data": "2026-12-17",
+    "titulo": "Identificar a entrada e numerar as parcelas do saldo na prévia do pedido",
+    "motivo": "Facilitar a leitura das parcelas ao separar a entrada da contagem do saldo.",
+    "novidades": [
+      "Na prévia, o pedido 309 com entrada mostra 309/E, 309/1E, 309/2E e assim por diante. A numeração financeira e os pedidos sem entrada permanecem iguais."
+    ]
+  },
+  {
     "versao": "1.85.0",
     "data": "2026-12-17",
     "titulo": "Controlar o acesso às condições com entrada",

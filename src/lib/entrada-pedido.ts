@@ -34,3 +34,9 @@ export function planoEntrada(total: number, quantidade: number, valor: number | 
     },
   };
 }
+
+// Identificação visual da prévia. A parcela financeira continua numerada a partir de 1.
+export function rotuloParcela(numero: string, parcela: number, comEntrada: boolean) {
+  if (!comEntrada) return `${numero}/${parcela}`;
+  return parcela === 1 ? `${numero}/E` : `${numero}/${parcela - 1}E`;
+}

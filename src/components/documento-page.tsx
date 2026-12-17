@@ -1,4 +1,4 @@
-import { planoEntrada } from "@/lib/entrada-pedido";
+import { planoEntrada, rotuloParcela } from "@/lib/entrada-pedido";
 import { representantePadraoDocumento } from "@/lib/representante-documento";
 import { NegociarPrecoItem } from "@/components/negociar-preco-item";
 import { lerDatasPedido } from "@/lib/datas-pedido-consulta";
@@ -3362,9 +3362,7 @@ export function DocumentoPage({
                         {previaParcelas.map((p) => (
                           <TableRow key={p.parcela}>
                             <TableCell>
-                              {comEntrada && p.parcela === 1
-                                ? "Entrada"
-                                : String(doc?.["numero"] ?? "") + "/" + p.parcela}
+                              {rotuloParcela(String(doc?.["numero"] ?? ""), p.parcela, comEntrada)}
                             </TableCell>
 
                             <TableCell>{dataBr(p.vencimento)}</TableCell>

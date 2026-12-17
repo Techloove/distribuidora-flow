@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { planoEntrada } from "../src/lib/entrada-pedido";
+import { planoEntrada, rotuloParcela } from "../src/lib/entrada-pedido";
 test("entrada automática ou fixa e vencimentos a partir da aprovação", () => {
   expect(planoEntrada(10000, 3, null).entrada).toBe(2500);
   expect(planoEntrada(10000, 3, 5000).parcelas("2026-12-16", 30, 30)).toEqual([
@@ -16,4 +16,22 @@ test("entrada precisa deixar pelo menos um centavo para cada parcela", () => {
     expect(p.length).toBe(i + 1);
     expect(p.reduce((t, a) => t + Math.round(a.valor * 100), 0)).toBe(12501);
   }
+});
+
+test("a prévia identifica a entrada e reinicia a contagem visual do saldo", () => {
+  const parcelas = planoEntrada(14595.5, 4, 5000).parcelas("2026-12-17", 7, 7);
+  expect(parcelas.map((p) => rotuloParcela("309", p.parcela, true))).toEqual([
+    "309/E",
+    "309/1E",
+    "309/2E",
+    "309/3E",
+    "309/4E",
+  ]);
+  expect(parcelas.map((p) => rotuloParcela("309", p.parcela, false))).toEqual([
+    "309/1",
+    "309/2",
+    "309/3",
+    "309/4",
+    "309/5",
+  ]);
 });
