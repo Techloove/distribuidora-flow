@@ -1,5 +1,14 @@
 [
   {
+    "versao": "1.85.2",
+    "data": "2026-12-17",
+    "titulo": "Aplicar os filtros da lista aos cartões de Contas a Receber e a Pagar",
+    "motivo": "Evitar que os cartões incluam valores de outros clientes ou fornecedores ao filtrar a lista.",
+    "novidades": [
+      "Os cinco cartões acompanham os filtros e a aba de situação. Selecione Todos para incluir os títulos quitados nos totais do período."
+    ]
+  },
+  {
     "versao": "1.85.1",
     "data": "2026-12-17",
     "titulo": "Identificar a entrada e numerar as parcelas do saldo na prévia do pedido",

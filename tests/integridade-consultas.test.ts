@@ -127,3 +127,36 @@ test("Em aberto reúne vencidos e parciais sem ocultar dívidas; Todos preserva 
   );
   expect(tituloNoStatus({ status_efetivo: "cancelado" }, "todos")).toBe(true);
 });
+
+test("cartões da lista filtrada por cliente e situação incluem recebimentos parciais", () => {
+  const hoje = "2026-12-17";
+  const titulos = [
+    { cliente_id: "JM", status: "parcial", valor: 100, valor_pago: 30, vencimento: "2026-12-16" },
+    { cliente_id: "JM", status: "aberto", valor: 20, vencimento: hoje },
+    { cliente_id: "JM", status: "aberto", valor: 10, vencimento: "2026-12-18" },
+    { cliente_id: "JM", status: "pago", valor: 50, valor_pago: 50, vencimento: hoje },
+    { cliente_id: "outro", status: "parcial", valor: 900, valor_pago: 200, vencimento: hoje },
+  ];
+  const cliente = titulos.filter((r) => r.cliente_id === "JM");
+  expect(totaisTitulos(cliente, "", hoje)).toEqual({
+    aberto: 100,
+    vencido: 70,
+    pago: 80,
+    hoje: 20,
+    futuros: 10,
+  });
+  expect(
+    totaisTitulos(
+      cliente.filter((r) => r.status !== "pago"),
+      "",
+      hoje,
+    ).pago,
+  ).toBe(30);
+  expect(totaisTitulos([], "", hoje)).toEqual({
+    aberto: 0,
+    vencido: 0,
+    pago: 0,
+    hoje: 0,
+    futuros: 0,
+  });
+});

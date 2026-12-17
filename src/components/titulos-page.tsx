@@ -377,13 +377,8 @@ export function TitulosPage({
   );
 
   const totals = useMemo(
-    () =>
-      totaisTitulos(
-        (titulos.data ?? []).filter((r) => !referencia || correspondeReferencia(r, referencia)),
-        centroGlobal,
-        hojeSaoPaulo(),
-      ),
-    [titulos.data, referencia, centroGlobal],
+    () => totaisTitulos(rows, centroGlobal, hojeSaoPaulo()),
+    [rows, centroGlobal],
   );
   const idsVisiveis = useMemo(() => selecaoVisivel(selecionados, rows), [selecionados, rows]);
   useEffect(() => {

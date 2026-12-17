@@ -1,6 +1,6 @@
 # Manual do usuário — Caparaó System
 
-Versão 1.85.1 · 2026-12-17
+Versão 1.85.2 · 2026-12-17
 
 Este manual orienta o uso; não concede acesso aos módulos. Consulte a versão atual em Ajuda → Manual do usuário no sistema.
 
@@ -353,7 +353,7 @@ Cuidados:
 
 Acompanhe títulos, registre baixas e confira o caixa da loja.
 
-1. Escolha a loja e consulte Contas a receber ou Contas a pagar.
+1. Escolha a loja e consulte Contas a receber ou Contas a pagar. Os cinco cartões somam os títulos da lista conforme os filtros e a aba de situação. Em aberto inclui os pagamentos parciais no cartão Recebido ou Pago. Selecione Todos para incluir também os títulos quitados.
 2. Para lançar manualmente, clique Nova conta a pagar ou Nova conta a receber. Preencha nesta ordem: Loja → Fornecedor ou Cliente → Número do documento → Valor total → Vencimento → Categoria → Subcategoria → Observação. A loja do topo pode vir preenchida; confira antes de continuar.
 3. A subcategoria mostra somente as opções da categoria escolhida. Quando houver subcategorias ativas, selecione uma; se não houver, o lançamento usa a categoria principal. A classificação segue o cadastro de categorias de despesas ou receitas e continua sendo usada nos relatórios e na DRE.
 4. O valor aceita o padrão brasileiro, como 1.234,56. Para parcelar, expanda Parcelamento, marque Dividir em parcelas e informe quantidade e intervalo. A prévia mostra cada parcela com documento, vencimento e valor; mudanças no total, primeiro vencimento, quantidade ou intervalo atualizam a relação. Informe o documento como SN10: as parcelas aparecem na prévia e na lista como SN10/1, SN10/2 e assim por diante. Em parcelamentos maiores, use Anteriores e Próximas para conferir todas as parcelas. O rodapé mantém o total, primeiro e último vencimento e o ajuste de centavos na última parcela. Aguarde a confirmação do lançamento; se o servidor não confirmar a quantidade, atualize e confira a lista antes de tentar novamente. A forma de pagamento é escolhida na baixa; o cadastro da conta não solicita forma prevista.
@@ -640,6 +640,12 @@ Cuidados:
 ## Histórico de versões
 
 Notas preservadas desde a primeira versão numerada. Consulte as instruções atuais para operar o sistema.
+
+### v1.85.2 · 2026-12-17 · Aplicar os filtros da lista aos cartões de Contas a Receber e a Pagar
+
+Motivo da atualização: Evitar que os cartões incluam valores de outros clientes ou fornecedores ao filtrar a lista.
+
+- Os cinco cartões acompanham os filtros e a aba de situação. Selecione Todos para incluir os títulos quitados nos totais do período.
 
 ### v1.85.1 · 2026-12-17 · Identificar a entrada e numerar as parcelas do saldo na prévia do pedido
 
