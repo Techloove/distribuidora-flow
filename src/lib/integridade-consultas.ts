@@ -39,17 +39,29 @@ export function saldosPorProduto(rows: readonly Row[], centro: string) {
 
 /** Os cartões respeitam o mesmo centro da listagem, sem esconder valores pagos. */
 export function totaisTitulos(rows: readonly Row[], centro: string, hoje: string) {
-  const permitidos = rows.filter((r) => !centro || r["centro_id"] === centro);
-  const abertos = permitidos.filter(
-    (r) => r["status"] !== "pago" && r["status"] !== "cancelado" && r["venda_aprovada"] !== false,
-  );
-  const somar = (list: readonly Row[]) => list.reduce((sum, r) => sum + saldoTitulo(r), 0);
+  let aberto = 0,
+    vencido = 0,
+    pago = 0,
+    dia = 0,
+    futuros = 0;
+  for (const r of rows) {
+    if (centro && r["centro_id"] !== centro) continue;
+    pago += Math.round(Number(r["valor_pago"] ?? 0) * 100);
+    if (r["status"] === "pago" || r["status"] === "cancelado" || r["venda_aprovada"] === false)
+      continue;
+    const saldo = Math.round(saldoTitulo(r) * 100);
+    aberto += saldo;
+    const data = String(r["vencimento"]);
+    if (data < hoje) vencido += saldo;
+    else if (data === hoje) dia += saldo;
+    else futuros += saldo;
+  }
   return {
-    aberto: somar(abertos),
-    vencido: somar(abertos.filter((r) => String(r["vencimento"]) < hoje)),
-    pago: permitidos.reduce((sum, r) => sum + Number(r["valor_pago"] ?? 0), 0),
-    hoje: somar(abertos.filter((r) => r["vencimento"] === hoje)),
-    futuros: somar(abertos.filter((r) => String(r["vencimento"]) > hoje)),
+    aberto: aberto / 100,
+    vencido: vencido / 100,
+    pago: pago / 100,
+    hoje: dia / 100,
+    futuros: futuros / 100,
   };
 }
 
@@ -60,7 +72,7 @@ export function selecaoVisivel(ids: readonly string[], rows: readonly Row[]) {
       .filter((r) => !["pago", "cancelado"].includes(String(r["status"])))
       .map((r) => String(r["id"])),
   );
-  return ids.filter((id) => visiveis.has(id));
+  return [...new Set(ids)].filter((id) => visiveis.has(id));
 }
 
 /** Data de calendário: não usa meia-noite local, que muda conforme o navegador. */

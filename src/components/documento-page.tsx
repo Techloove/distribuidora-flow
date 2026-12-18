@@ -891,13 +891,35 @@ export function DocumentoPage({
   });
 
   const [pagamento, setPagamento] = useState<Record<string, string>>({});
-  useEffect(() => setPagamento({}), [selected]);
+  const versaoDocumento = doc?.["updated_at"];
+  const [revisaoPagamento, guardarRevisao] = useState<unknown>(null);
+  useEffect(() => {
+    setPagamento({});
+    guardarRevisao(null);
+  }, [selected]);
+  useEffect(() => {
+    if (!Object.keys(pagamento).length) guardarRevisao(null);
+    else if (revisaoPagamento === null && versaoDocumento) guardarRevisao(versaoDocumento);
+  }, [pagamento, versaoDocumento, revisaoPagamento]);
 
   const savePagamento = useMutation({
     mutationFn: async () => {
       if (!doc) throw new Error("Selecione um documento");
       if (pagamentoRestrito || (pagamento["forma"] && !formaSelecionada))
         throw new Error("Condição de pagamento restrita.");
+      if (revisaoPagamento) {
+        const leitura = await client!
+          .from(config.table)
+          .select("updated_at")
+          .eq("id", String(doc["id"]))
+          .maybeSingle();
+        if (leitura.error || !leitura.data)
+          throw new Error("Não foi possível verificar a versão do documento.");
+        if (leitura.data.updated_at !== revisaoPagamento)
+          throw new Error(
+            "O documento mudou durante a edição. Reabra e confira o pagamento antes de salvar.",
+          );
+      }
       const patch: Record<string, unknown> = {
         forma_pagamento_id: pagamento["forma"] ?? doc["forma_pagamento_id"] ?? null,
         frete_valor: Number(pagamento["frete"] ?? doc["frete_valor"] ?? 0),

@@ -1,7 +1,7 @@
 import { PENDENCIAS_COMERCIAIS_CLIENTE } from "@/lib/pendencias-cadastro";
 import { setCentro } from "@/lib/centro-store";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { AlertTriangle, ArrowRight, CheckCircle2, RefreshCw } from "lucide-react";
 import { usePendencias } from "@/lib/use-pendencias";
 import { Button } from "@/components/ui/button";
@@ -12,14 +12,17 @@ export function CentralPendencias({ compact = false }: { compact?: boolean }) {
   const [categoria, setCategoria] = useState("");
   const [prioridade, setPrioridade] = useState("");
   const cadastroFiltro = PENDENCIAS_COMERCIAIS_CLIENTE.find((p) => p.label === categoria)?.filtro;
-  const rows = (q.data?.itens ?? []).filter(
-    (r) =>
-      (!categoria || r.categoria === categoria) &&
-      (!prioridade || r.prioridade === prioridade) &&
-      `${r.titulo} ${r.detalhe}`
-        .toLocaleLowerCase("pt-BR")
-        .includes(busca.toLocaleLowerCase("pt-BR")),
-  );
+  const rows = useMemo(() => {
+    const itens = q.data?.itens ?? [];
+    const termo = busca.toLocaleLowerCase("pt-BR");
+    if (!categoria && !prioridade && !termo) return itens;
+    return itens.filter(
+      (r) =>
+        (!categoria || r.categoria === categoria) &&
+        (!prioridade || r.prioridade === prioridade) &&
+        (!termo || `${r.titulo} ${r.detalhe}`.toLocaleLowerCase("pt-BR").includes(termo)),
+    );
+  }, [q.data, busca, categoria, prioridade]);
   return (
     <section
       className="space-y-4 rounded-2xl border bg-card p-4 sm:p-6"
@@ -114,7 +117,7 @@ export function CentralPendencias({ compact = false }: { compact?: boolean }) {
             </FilterBar>
           )}
           <ul className="divide-y">
-            {rows.slice(0, compact ? 5 : rows.length).map((r) => (
+            {(compact ? rows.slice(0, 5) : rows).map((r) => (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium">

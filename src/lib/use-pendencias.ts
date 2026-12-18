@@ -168,7 +168,7 @@ export function usePendencias() {
     enabled: !!client && !!user && !isLoading && !error && !acesso.carregando && !acesso.erro,
     staleTime: 30_000,
     refetchInterval: 60_000,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       let clientesPromise: Promise<Row[]> | undefined;
       const lerClientes = () =>
         (clientesPromise ??= lerPaginas<Row>((inicio, fim) => {
@@ -178,7 +178,7 @@ export function usePendencias() {
               "id,pessoa_id,codigo,razao_social,tipo_pessoa,cnpj_cpf,inscricao_estadual,indicador_contribuinte_icms,situacao_inscricao_estadual,rota_id,representante_id,limite_credito,loja_pendente,logradouro,numero,bairro,cidade,uf,cep,centro_id,pessoa_fiscal:pessoas(indicador_contribuinte_icms,situacao_inscricao_estadual)",
             );
           if (centro) consulta = consulta.or(`centro_id.eq.${centro},centro_id.is.null`);
-          return consulta.order("razao_social").order("id").range(inicio, fim);
+          return consulta.order("razao_social").order("id").range(inicio, fim).abortSignal(signal);
         }));
       const results = await Promise.all(
         kinds.map(async (k) => {
@@ -187,7 +187,8 @@ export function usePendencias() {
               const rows = await lerPaginas<Row>((inicio, fim) =>
                 client!
                   .rpc("pendencias_frete_volume_252", { _loja: centro || null })
-                  .range(inicio, fim),
+                  .range(inicio, fim)
+                  .abortSignal(signal),
               );
               const itens: Pendencia[] = rows.slice(0, 40).map((r) => ({
                 id: `frete-volume:${String(r["centro_id"])}:${String(r["cidade"])}:${String(r["uf"])}`,
@@ -216,7 +217,10 @@ export function usePendencias() {
             try {
               const [rows, solicitacoes] = await Promise.all([
                 lerPaginas<Row>((inicio, fim) =>
-                  client!.rpc("admin_configuracoes_representantes_239").range(inicio, fim),
+                  client!
+                    .rpc("admin_configuracoes_representantes_239")
+                    .range(inicio, fim)
+                    .abortSignal(signal),
                 ),
                 lerPaginas<Row>((inicio, fim) =>
                   client!
@@ -225,7 +229,8 @@ export function usePendencias() {
                     .eq("cadastro_status", "pendente")
                     .order("created_at")
                     .order("id")
-                    .range(inicio, fim),
+                    .range(inicio, fim)
+                    .abortSignal(signal),
                 ),
               ]);
               // Configuração administrativa é global ao usuário; não some ao filtrar outro centro.
@@ -341,7 +346,7 @@ export function usePendencias() {
           if (k.statuses.length) q = q.in(k.id === "vencimento" ? "estado" : "status", k.statuses);
           if (k.id === "vencido") q = q.lt("vencimento", today).order("vencimento");
           if (k.id === "divergencia") q = q.eq("separacao_status", "divergente");
-          const { data, error, count } = await q;
+          const { data, error, count } = await q.abortSignal(signal);
           if (error)
             return {
               id: k.id,

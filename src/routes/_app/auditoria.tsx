@@ -79,14 +79,16 @@ function AuditoriaPage() {
   const logs = useQuery({
     queryKey: ["auditoria-visual", user?.id, consulta, registro],
     enabled: !!client && canManage && !datasInvalidas,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (registro) {
-        const { data, error } = await client!.rpc("auditoria_registro_384", {
-          _tipo: registro.tipo,
-          _codigo: registro.codigo,
-          _pagina: consulta.pagina,
-          _filtros: f,
-        });
+        const { data, error } = await client!
+          .rpc("auditoria_registro_384", {
+            _tipo: registro.tipo,
+            _codigo: registro.codigo,
+            _pagina: consulta.pagina,
+            _filtros: f,
+          })
+          .abortSignal(signal);
         if (error) {
           if (["PGRST202", "42883"].includes(error.code))
             throw new Error(
@@ -138,7 +140,9 @@ function AuditoriaPage() {
         if (f.ate) q = q.lte("created_at", `${f.ate}T23:59:59.999999-03:00`);
         if (!legado && f.busca?.trim())
           q = q.ilike("busca", `%${limparBusca(f.busca.toLowerCase())}%`);
-        return q.range(consulta.pagina * TAMANHO, (consulta.pagina + 1) * TAMANHO);
+        return q
+          .range(consulta.pagina * TAMANHO, (consulta.pagina + 1) * TAMANHO)
+          .abortSignal(signal);
       };
       let result = await ler(false);
       const legado = ["PGRST205", "42P01"].includes(result.error?.code ?? "");
@@ -153,7 +157,11 @@ function AuditoriaPage() {
       if (legado) {
         const ids = [...new Set(rows.map((r) => r.user_id).filter((v): v is string => !!v))];
         if (ids.length) {
-          const { data: profiles } = await client!.from("profiles").select("id,nome").in("id", ids);
+          const { data: profiles } = await client!
+            .from("profiles")
+            .select("id,nome")
+            .in("id", ids)
+            .abortSignal(signal);
           const nomes = new Map((profiles ?? []).map((p) => [String(p.id), String(p.nome)]));
           rows.forEach((r) => {
             r.responsavel = nomes.get(r.user_id ?? "") ?? null;

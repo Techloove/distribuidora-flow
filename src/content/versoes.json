@@ -1,5 +1,15 @@
 [
   {
+    "versao": "1.87.0",
+    "data": "2026-12-18",
+    "titulo": "Conferir baixas financeiras e acompanhar a saúde das cobranças",
+    "motivo": "Reduzir o risco de baixas repetidas e facilitar a investigação de divergências financeiras.",
+    "novidades": [
+      "A fase 409 confere saldos na gravação individual e em lote e habilita a Central de Diagnóstico para administradores em Pendências.",
+      "Os cartões financeiros somam centavos em uma passagem. Pedidos e compras verificam alterações antes de salvar o pagamento."
+    ]
+  },
+  {
     "versao": "1.86.0",
     "data": "2026-12-18",
     "titulo": "Agilizar listas, pesquisas e relatórios do sistema",

@@ -407,7 +407,11 @@ export function TitulosPage({
   };
 
   const totalFiltrado = useMemo(
-    () => rows.reduce((s, r) => s + (r["venda_aprovada"] === false ? 0 : saldoTitulo(r)), 0),
+    () =>
+      rows.reduce(
+        (s, r) => s + (r["venda_aprovada"] === false ? 0 : Math.round(saldoTitulo(r) * 100)),
+        0,
+      ) / 100,
     [rows],
   );
 
@@ -425,12 +429,13 @@ export function TitulosPage({
       (c) => !c["centro_id"] || lojas.every((loja) => loja === String(c["centro_id"])),
     );
   const contasBaixa = contasParaLoja([String(target?.["centro_id"] ?? "")]);
+  const selecaoAtual = useMemo(() => {
+    const ids = new Set(idsVisiveis);
+    return rows.filter((r) => ids.has(String(r["id"])));
+  }, [rows, idsVisiveis]);
+  const [loteOriginal, guardarLote] = useState<Row[]>([]);
   const contasBaixaLote = contasParaLoja([
-    ...new Set(
-      rows
-        .filter((r) => idsVisiveis.includes(String(r["id"])))
-        .map((r) => String(r["centro_id"] ?? "")),
-    ),
+    ...new Set(selecaoAtual.map((r) => String(r["centro_id"] ?? ""))),
   ]);
   const previaBaixa = target
     ? recalcularBaixa(
@@ -448,6 +453,62 @@ export function TitulosPage({
     Number.isFinite(valorEfetivo) &&
     valorEfetivo > 0 &&
     Math.round(valorEfetivo * 100) <= Math.round(previaBaixa.total * 100);
+  async function enviarBaixa(itens: Row[], dados: Record<string, unknown>, lote: boolean) {
+    const resumo = itens.map((r) => ({
+      id: String(r["id"]),
+      saldo: Number(r["saldo"]),
+      pago: Number(r["valor_pago"]),
+    }));
+    const ids = new Set(idsVisiveis);
+    if (
+      !resumo.length ||
+      new Set(resumo.map((t) => t.id)).size !== resumo.length ||
+      (lote && (ids.size !== resumo.length || resumo.some((t) => !ids.has(t.id)))) ||
+      resumo.some((t) => !Number.isFinite(t.pago) || !Number.isFinite(t.saldo) || t.saldo <= 0)
+    )
+      throw new Error("A seleção mudou. Reabra a baixa e confira os títulos.");
+    const { error } = await client!.rpc("baixa_conferida_409", {
+      _tabela: config.table,
+      _itens: resumo,
+      _dados: dados,
+      _lote: lote,
+    });
+    if (!error) return;
+    if (error.code !== "PGRST202") {
+      void titulos.refetch();
+      throw new Error(error.message);
+    }
+    // Durante a implantação, somente a ausência da RPC permite a rotina anterior.
+    toast.warning("Fase 409 pendente. Conferência prévia sem trava simultânea.");
+    for (let i = 0; i < resumo.length; i += 75) {
+      const grupo = resumo.slice(i, i + 75);
+      const leitura = await client!
+        .from(config.view)
+        .select("id,saldo,valor_pago,status")
+        .in(
+          "id",
+          grupo.map((t) => t.id),
+        );
+      if (leitura.error) throw new Error("Não foi possível conferir os saldos.");
+      const loteAtual = new Map(leitura.data.map((t) => [String(t.id), t]));
+      if (
+        grupo.some((t) => {
+          const atual = loteAtual.get(t.id);
+          return (
+            !atual ||
+            !["aberto", "parcial"].includes(atual.status) ||
+            Number(atual.saldo) !== t.saldo ||
+            Number(atual.valor_pago) !== t.pago
+          );
+        })
+      ) {
+        void titulos.refetch();
+        throw new Error("Saldo ou situação alterada. Reabra a baixa.");
+      }
+    }
+    const resposta = await client!.rpc(lote ? "baixar_titulos_lote" : config.rpcBaixa, dados);
+    if (resposta.error) throw new Error(resposta.error.message);
+  }
   const baixar = useMutation({
     mutationFn: async () => {
       const v = valorEfetivo;
@@ -461,18 +522,21 @@ export function TitulosPage({
         );
       if (!contaId || !contasBaixa.some((c) => c["id"] === contaId))
         throw new Error("Selecione um banco/caixa compatível com a loja do título");
-      const { error } = await client!.rpc(config.rpcBaixa, {
-        _id: target!["id"],
-        _valor: v,
-        _data: data,
-        _conta_id: contaId || null,
-        _forma_id: formaId || null,
-        _juros: previaBaixa.juros,
-        _multa: previaBaixa.multa,
-        _desconto: previaBaixa.desconto,
-        _observacao: null,
-      });
-      if (error) throw new Error(error.message);
+      await enviarBaixa(
+        [target!],
+        {
+          _id: target!["id"],
+          _valor: v,
+          _data: data,
+          _conta_id: contaId || null,
+          _forma_id: formaId || null,
+          _juros: previaBaixa.juros,
+          _multa: previaBaixa.multa,
+          _desconto: previaBaixa.desconto,
+          _observacao: null,
+        },
+        false,
+      );
     },
     onSuccess: () => {
       toast.success("Baixa registrada");
@@ -488,14 +552,17 @@ export function TitulosPage({
       if (idsVisiveis.length === 0) throw new Error("Selecione os títulos");
       if (!contaId || !contasBaixaLote.some((c) => c["id"] === contaId))
         throw new Error("Selecione um banco/caixa compatível com as lojas dos títulos");
-      const { error } = await client!.rpc("baixar_titulos_lote", {
-        _tabela: config.table,
-        _ids: idsVisiveis,
-        _data: data,
-        _conta_id: contaId || null,
-        _forma_id: formaId || null,
-      });
-      if (error) throw new Error(error.message);
+      await enviarBaixa(
+        loteOriginal,
+        {
+          _tabela: config.table,
+          _ids: idsVisiveis,
+          _data: data,
+          _conta_id: contaId || null,
+          _forma_id: formaId || null,
+        },
+        true,
+      );
     },
     onSuccess: () => {
       toast.success(`${idsVisiveis.length} título(s) baixado(s)`);
@@ -543,6 +610,7 @@ export function TitulosPage({
                 setContaId("");
                 setFormaId("");
                 setData(hoje());
+                guardarLote(selecaoAtual);
                 setOpenBaixaLote(true);
               }}
             >
