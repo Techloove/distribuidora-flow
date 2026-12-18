@@ -69,3 +69,13 @@ test("cliente de análise não marca insert/update/delete, nem devoluções de g
     globalThis.fetch = original;
   }
 });
+
+test("fase 411 mantém o filtro tanto na lista quanto nas divergências", () => {
+  for (const nome of ["separacao_lista_411", "separacao_pendencias_411"]) {
+    for (const modo of ["estoque", "intermediacao", "todos"]) {
+      expect(destinoModalidade(url("rpc/" + nome), "POST", modo).pathname).toEndWith(
+        "/" + nome + (modo === "todos" ? "" : "_mod_300"),
+      );
+    }
+  }
+});

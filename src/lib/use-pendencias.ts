@@ -332,7 +332,11 @@ export function usePendencias() {
           let q = client!
             .from(k.id === "vencido" ? "vw_contas_receber_efetivas_299" : k.table)
             .select(
-              k.id === "divergencia" ? "pedido_id,item_id,numero,centro_id,divergencia_obs" : "*",
+              k.id === "divergencia"
+                ? "pedido_id,item_id,numero,centro_id,divergencia_obs"
+                : k.table === "pedidos"
+                  ? "id,numero,centro_id"
+                  : "*",
               { count: "exact" },
             )
             .limit(40);
@@ -349,7 +353,20 @@ export function usePendencias() {
           if (k.statuses.length) q = q.in(k.id === "vencimento" ? "estado" : "status", k.statuses);
           if (k.id === "vencido") q = q.lt("vencimento", today).order("vencimento");
           if (k.id === "divergencia") q = q.eq("separacao_status", "divergente");
-          const { data, error, count } = await q.abortSignal(signal);
+          const { data, error, count } = await (async () => {
+            if (k.id === "divergencia") {
+              const res = await client!
+                .rpc("separacao_pendencias_411", { _centro: centro || null })
+                .abortSignal(signal);
+              if (!res.error) {
+                const resultado = res.data as { itens: Row[]; total: number };
+                return { data: resultado.itens, count: resultado.total, error: null };
+              }
+              if (res.error.code !== "PGRST202")
+                return { data: null, count: null, error: res.error };
+            }
+            return await q.abortSignal(signal);
+          })();
           if (error)
             return {
               id: k.id,

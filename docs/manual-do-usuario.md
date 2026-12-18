@@ -1,6 +1,6 @@
 # Manual do usuário — Caparaó System
 
-Versão 1.87.1 · 2026-12-18
+Versão 1.87.2 · 2026-12-18
 
 Este manual orienta o uso; não concede acesso aos módulos. Consulte a versão atual em Ajuda → Manual do usuário no sistema.
 
@@ -8,7 +8,7 @@ Este manual orienta o uso; não concede acesso aos módulos. Consulte a versão 
 
 Entenda o menu, o perfil de acesso e a loja selecionada.
 
-1. Na Separação, ao voltar à mesma lista em até 15 segundos, o sistema pode reaproveitar a consulta recente. A atualização automática continua a cada 30 segundos com a tela ativa. Para conferir uma mudança imediatamente, use o botão de atualização da lista.
+1. Com a fase 411, a Central de Pendências e o Dashboard mostram a quantidade de itens divergentes e até 40 detalhes na categoria, respeitando a loja, a modalidade e as permissões. Na Separação, ao voltar à mesma lista em até 15 segundos, o sistema pode reaproveitar a consulta recente. A atualização automática continua a cada 30 segundos com a tela ativa. Para conferir uma mudança imediatamente, use o botão de atualização da lista.
 2. Administradores podem abrir Central de Pendências e depois Central de Diagnóstico. A fase 409 verifica boletos de produção das duas modalidades nas lojas permitidas. Atualizar diagnóstico refaz a leitura. A lista mostra até 50 alertas e Copiar diagnóstico gera um resumo sem identificar clientes ou boletos. A última chamada da automação indica atividade do servidor e não confirma a disponibilidade do banco.
 3. Nas baixas manuais de Contas a receber e a pagar, a fase 409 confere o saldo e o valor pago no momento da gravação. Se houver mudança, reabra a baixa e confira todos os títulos selecionados. Antes da instalação, o sistema avisa que a conferência prévia não trava alterações simultâneas. Ao editar o pagamento de pedidos ou compras, reabra o documento se outra alteração for detectada.
 4. Nas listas paginadas, use Anterior, Próxima ou escolha o número da página para navegar em grupos de 50 registros. Totais e impressão consideram o filtro completo. Ao selecionar todos para uma ação em lote, confira a quantidade selecionada, inclusive nas outras páginas.
@@ -644,6 +644,12 @@ Cuidados:
 ## Histórico de versões
 
 Notas preservadas desde a primeira versão numerada. Consulte as instruções atuais para operar o sistema.
+
+### v1.87.2 · 2026-12-18 · Agilizar os pedidos na Separação e contar divergências no painel
+
+Motivo da atualização: Evitar que a contagem de divergências carregue os detalhes de toda a fila de separação.
+
+- A fase 411 agrupa os produtos de cada pedido e consulta as divergências separadamente. Pedidos cancela buscas de clientes ao sair da tela e reutiliza a lista por até 15 segundos.
 
 ### v1.87.1 · 2026-12-18 · Agilizar a Separação e a conferência de divergências
 

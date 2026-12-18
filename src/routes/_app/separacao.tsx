@@ -71,8 +71,18 @@ function SeparacaoPage() {
     enabled: !!client && !cv.isLoading && !cv.error,
     refetchInterval: 30_000,
     staleTime: 15_000,
-    queryFn: async ({ signal }) =>
-      lerPaginas<Row>((inicio, fim) => {
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client!
+        .rpc("separacao_lista_411", { _centro: centro || null })
+        .abortSignal(signal);
+      if (!error) {
+        if (!Array.isArray(data)) throw new Error("Resposta de separação inválida.");
+        return (data as (Row & { itens: Row[] })[]).flatMap(({ itens, ...pedido }) =>
+          itens.map((item) => ({ ...pedido, ...item }) as Row),
+        );
+      }
+      if (error.code !== "PGRST202") throw new Error(error.message);
+      return lerPaginas<Row>((inicio, fim) => {
         let consulta = client!.from("vw_separacao").select("*");
         if (centro) consulta = consulta.eq("centro_id", centro);
         return consulta
@@ -81,7 +91,8 @@ function SeparacaoPage() {
           .order("item_id")
           .range(inicio, fim)
           .abortSignal(signal);
-      }),
+      });
+    },
   });
 
   const opcoes = useMemo(() => {

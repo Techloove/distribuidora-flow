@@ -6,12 +6,12 @@ const fase = (n) =>
   readFileSync("db/" + readdirSync("db").find((f) => f.startsWith("fase" + n + "_")), "utf8");
 try {
   await db.exec(`
-create role authenticated;
-create table pedidos(id int primary key,numero int,status text,centro_id int,onda_id int,rota_id int,cliente_id int,representante_id int,observacoes text,data_pedido date,previsao_entrega date,modalidade_venda text);
+create role authenticated;create role anon;
+create table pedidos(id int primary key,numero int,status text,centro_id uuid,onda_id int,rota_id int,cliente_id int,representante_id int,observacoes text,data_pedido date,previsao_entrega date,modalidade_venda text);
 create table pedido_itens(id int primary key,pedido_id int,produto_id int,quantidade int,quantidade_separada int,divergencia_acao text,divergencia_obs text,conferido bool);
 create table produtos(id int primary key,codigo text,descricao text,estoque_atual int,unidade text);
 create table clientes(id int primary key,razao_social text,sequencia_entrega int,cidade text);
-create table centros(id int primary key,nome text);
+create table centros(id uuid primary key,nome text);
 create table rotas(id int primary key,nome text,sequencia int);
 create table representantes(id int primary key,nome text);
 create table expedicoes(pedido_id int,numero int,status text);
@@ -86,6 +86,49 @@ insert into pedido_separacoes(pedido_id,status) values(1,'divergente');
   await db.exec(fase(410));
   assert.deepEqual(await ler(), antes);
   console.log("Fase 410: colunas, dados, opções e modalidades preservados.");
+  await db.exec(fase(411));
+  await db.exec(fase(411));
+  for (const [i, sufixo] of ["", "_mod_300"].entries()) {
+    const dados = (
+      await db.query(
+        "select separacao_lista_411" +
+          sufixo +
+          "(null) lista,separacao_pendencias_411" +
+          sufixo +
+          "(null) pendencias",
+      )
+    ).rows[0];
+    assert.deepEqual(
+      dados.lista.flatMap(({ itens, ...p }) => itens.map((item) => ({ ...p, ...item }))),
+      antes[i].map(({ opcoes, ...r }) => r),
+    );
+    assert.equal(dados.pendencias.total, 2);
+    assert.deepEqual(
+      dados.pendencias.itens.map((r) => r.item_id),
+      [1, 2],
+    );
+  }
+  await db.exec(`
+    update pedidos set centro_id='00000000-0000-0000-0000-000000000001' where id=1;
+    insert into pedido_itens(id,pedido_id,produto_id) select n,1,1 from generate_series(5,60) n;
+    grant select on all tables in schema public to authenticated;
+    alter table pedido_itens enable row level security;
+    create policy teste_item on pedido_itens for select to authenticated using (id<>1);
+    set role authenticated;
+  `);
+  const r = (
+    await db.query(
+      "select separacao_lista_411('00000000-0000-0000-0000-000000000001') lista,separacao_pendencias_411(null) pendencias",
+    )
+  ).rows[0];
+  assert.equal(r.lista.length, 1);
+  assert.equal(r.lista[0].itens.length, 57);
+  assert.equal(r.pendencias.total, 57);
+  assert.equal(r.pendencias.itens.length, 40);
+  assert(!r.pendencias.itens.some((i) => i.item_id === 1));
+  await db.exec("reset role;delete from pedido_separacoes");
+  assert.equal((await db.query("select separacao_pendencias_411(null) d")).rows[0].d.total, 0);
+  console.log("Fase 411 validada com modalidades, loja, RLS e limites.");
 } finally {
   await db.close();
 }

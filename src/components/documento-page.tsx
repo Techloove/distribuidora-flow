@@ -203,7 +203,8 @@ export function DocumentoPage({
       getModalidade(),
     ],
     enabled: !!client && !permissoes.carregando,
-    queryFn: async () => {
+    staleTime: 15_000,
+    queryFn: async ({ signal }) => {
       const columns =
         config.partnerTable === "clientes"
           ? "id, codigo, razao_social, nome_fantasia, cnpj_cpf, rota_id, centro_id, condicao_pagamento, limite_credito, representante_id, pessoa_id"
@@ -215,6 +216,7 @@ export function DocumentoPage({
           .order("razao_social")
           .order("id")
           .range(inicio, fim)
+          .abortSignal(signal)
           .returns<Row[]>(),
       );
     },
@@ -233,7 +235,7 @@ export function DocumentoPage({
       permissoes.pode("representantes_vendas_outros_ver") &&
       !roles.includes("admin") &&
       !roles.includes("gestor"),
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const ids = [
         ...new Set([
           ...(docs.data ?? []).map((d) => String(d["id"])),
@@ -242,9 +244,11 @@ export function DocumentoPage({
       ];
       const rows: Row[] = [];
       for (let i = 0; i < ids.length; i += 500) {
-        const { data, error } = await client!.rpc("clientes_dos_pedidos_387", {
-          _pedidos: ids.slice(i, i + 500),
-        });
+        const { data, error } = await client!
+          .rpc("clientes_dos_pedidos_387", {
+            _pedidos: ids.slice(i, i + 500),
+          })
+          .abortSignal(signal);
         if (error) throw new Error(error.message);
         rows.push(...((data as Row[]) ?? []));
       }
@@ -263,7 +267,7 @@ export function DocumentoPage({
     queryKey: ["pessoas", "cadastros-pendentes-pedido", user?.id, roles.slice().sort().join(",")],
     enabled: !!client && config.partnerTable === "clientes",
     refetchInterval: 30_000,
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       lerPaginas<Row>((inicio, fim) =>
         client!
           .from("pessoas")
@@ -271,12 +275,17 @@ export function DocumentoPage({
           .eq("credito_pendente", true)
           .order("id")
           .range(inicio, fim)
+          .abortSignal(signal)
           .returns<Row[]>(),
       ),
   });
+  const pessoasPendentes = useMemo(
+    () => new Set(cadastrosPendentes.data?.map((p) => p["id"])),
+    [cadastrosPendentes.data],
+  );
   const clienteCadastroPendente = (id: unknown) => {
     const pessoa = parceirosPorId.get(id)?.["pessoa_id"];
-    return !!pessoa && !!cadastrosPendentes.data?.some((p) => p["id"] === pessoa);
+    return !!pessoa && pessoasPendentes.has(pessoa);
   };
 
   const produtos = useQuery({

@@ -72,6 +72,8 @@ export const tabelasModalidade: Record<string, string> = {
   vw_vendas_rota_cidade: "vw_vendas_rota_cidade_mod_300",
 };
 export const rpcsModalidade: Record<string, string> = {
+  separacao_lista_411: "separacao_lista_411_mod_300",
+  separacao_pendencias_411: "separacao_pendencias_411_mod_300",
   dashboard_bloco_406: "dashboard_bloco_406_mod_300",
   dashboard_resumo_mes_307: "dashboard_resumo_mes_307_mod_300",
   dashboard_rankings_mes_307: "dashboard_rankings_mes_307_mod_300",

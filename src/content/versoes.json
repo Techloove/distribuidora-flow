@@ -1,5 +1,14 @@
 [
   {
+    "versao": "1.87.2",
+    "data": "2026-12-18",
+    "titulo": "Agilizar os pedidos na Separação e contar divergências no painel",
+    "motivo": "Evitar que a contagem de divergências carregue os detalhes de toda a fila de separação.",
+    "novidades": [
+      "A fase 411 agrupa os produtos de cada pedido e consulta as divergências separadamente. Pedidos cancela buscas de clientes ao sair da tela e reutiliza a lista por até 15 segundos."
+    ]
+  },
+  {
     "versao": "1.87.1",
     "data": "2026-12-18",
     "titulo": "Agilizar a Separação e a conferência de divergências",
