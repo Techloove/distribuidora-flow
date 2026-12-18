@@ -1,3 +1,4 @@
+import { idsConsulta } from "@/lib/ids-consulta";
 import { useListaPaginada } from "@/components/ui/lista-paginada";
 import { planoEntrada, rotuloParcela } from "@/lib/entrada-pedido";
 import { representantePadraoDocumento } from "@/lib/representante-documento";
@@ -288,32 +289,6 @@ export function DocumentoPage({
     return !!pessoa && pessoasPendentes.has(pessoa);
   };
 
-  const produtos = useQuery({
-    queryKey: [
-      ...["produtos", "options", "documentos"],
-      user?.id,
-      permissoes.assinatura,
-      getModalidade(),
-    ],
-    enabled: !!client && !!selected,
-    queryFn: async () => {
-      return lerPaginas<Row>((inicio, fim) =>
-        client!
-          .from("produtos_consulta_324")
-          .select(
-            "id, codigo, descricao, preco_venda, custo_medio, preco_custo, ultimo_custo, estoque_atual, peso_kg",
-          )
-          .order("descricao")
-          .order("id")
-          .range(inicio, fim),
-      );
-    },
-  });
-
-  const produtosPorId = useMemo(
-    () => indexarPrimeiro(produtos.data ?? [], (p) => p["id"]),
-    [produtos.data],
-  );
   const centros = useQuery({
     queryKey: [...["centros", "options", "documentos"], user?.id, getModalidade()],
     staleTime: 60_000,
@@ -411,6 +386,45 @@ export function DocumentoPage({
       ),
   });
 
+  const idsPedido = useMemo(
+    () => (config.table === "pedidos" ? idsConsulta(itens.data ?? [], "produto_id") : null),
+    [config.table, itens.data],
+  );
+  const produtos = useQuery({
+    queryKey: [
+      ...["produtos", "options", "documentos"],
+      user?.id,
+      permissoes.assinatura,
+      getModalidade(),
+      roles.slice().sort().join(","),
+      idsPedido,
+    ],
+    enabled:
+      !!client && !!selected && !permissoes.carregando && (idsPedido === null || itens.isSuccess),
+    queryFn: async ({ signal }) => {
+      const buscar = (ids?: string[]) =>
+        lerPaginas<Row>((inicio, fim) => {
+          let consulta = client!
+            .from("produtos_consulta_324")
+            .select(
+              "id, codigo, descricao, preco_venda, custo_medio, preco_custo, ultimo_custo, estoque_atual, peso_kg",
+            );
+          if (ids) consulta = consulta.in("id", ids);
+          return consulta.order("descricao").order("id").range(inicio, fim).abortSignal(signal);
+        });
+      if (idsPedido === null) return buscar();
+      const dados: Row[] = [];
+      for (let i = 0; i < idsPedido.length; i += 80) {
+        dados.push(...(await buscar(idsPedido.slice(i, i + 80))));
+      }
+      return dados;
+    },
+  });
+
+  const produtosPorId = useMemo(
+    () => indexarPrimeiro(produtos.data ?? [], (p) => p["id"]),
+    [produtos.data],
+  );
   const negociacoesPreco = useQuery({
     queryKey: ["pedido-item-precos-381", user?.id, selected],
     retry: false,

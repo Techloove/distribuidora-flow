@@ -1,5 +1,15 @@
 [
   {
+    "versao": "1.88.2",
+    "data": "2026-12-18",
+    "titulo": "Agilizar a consulta de produtos e o acompanhamento de boletos",
+    "motivo": "Reduzir o volume de dados ao abrir pedidos e alternar entre listas de boletos.",
+    "novidades": [
+      "Pedidos busca os detalhes apenas dos produtos dos itens, mantendo o catálogo da loja para novas inclusões.",
+      "Boletos separa consultas de tarifas por banco, interrompe buscas da página anterior e reaproveita o status recente das tarifas Sicredi."
+    ]
+  },
+  {
     "versao": "1.88.1",
     "data": "2026-12-18",
     "titulo": "Mostrar a data do pagamento financeiro nos alertas de boletos",

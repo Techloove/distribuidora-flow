@@ -1,3 +1,4 @@
+import { idsConsulta } from "@/lib/ids-consulta";
 import { avisoCobranca, type Cobranca } from "@/lib/decisao-boleto";
 import { consultaBoletos } from "@/lib/consulta-boletos";
 import { SustarProtesto } from "./sustar-protesto";
@@ -368,15 +369,17 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
   );
   const listaCompleta = visiveis.length > 0 && visiveis.every((b) => porId.has(b["id"]));
   const temSicredi = visiveis.some((b) => b["banco"] === "sicredi");
+  const idsSicredi = idsTarifas ? idsConsulta(visiveis, "id", "sicredi") : null;
+  const idsSicoob = idsTarifas ? idsConsulta(visiveis, "id", "sicoob") : null;
   const tarifas = useQuery({
     queryKey: [
       ...["sicredi-tarifa", "lista", session?.user.id, centro],
       getModalidade(),
-      idsTarifas,
+      idsSicredi,
     ],
     staleTime: 60_000,
     enabled: !!client && !!session && canFinance && temSicredi,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const rows: Row[] = [];
       for (let offset = 0; ; offset += 500) {
         let query = client!
@@ -384,8 +387,8 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
           .select("boleto_id,valor,origem,movimentos_financeiros(status)")
           .order("boleto_id");
         if (centro) query = query.eq("centro_id", centro);
-        if (idsTarifas) query = query.in("boleto_id", idsTarifas);
-        const { data, error } = await query.range(offset, offset + 499);
+        if (idsSicredi) query = query.in("boleto_id", idsSicredi);
+        const { data, error } = await query.range(offset, offset + 499).abortSignal(signal);
         if (error)
           throw new Error(
             "Não foi possível conferir as tarifas. Confira o acesso e a instalação da fase279.",
@@ -398,11 +401,11 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
   });
 
   const tarifasApi = useQuery({
-    queryKey: [...["sicredi-tarifas-api", session?.user.id, centro], getModalidade(), idsTarifas],
+    queryKey: [...["sicredi-tarifas-api", session?.user.id, centro], getModalidade(), idsSicredi],
     staleTime: 60_000,
     enabled: !!client && !!session && canFinance && temSicredi,
     refetchInterval: 60_000,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const rows: Row[] = [];
       for (let offset = 0; ; offset += 500) {
         let query = client!
@@ -411,8 +414,8 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
           .order("boleto_id")
           .order("data_lancamento");
         if (centro) query = query.eq("centro_id", centro);
-        if (idsTarifas) query = query.in("boleto_id", idsTarifas);
-        const { data, error } = await query.range(offset, offset + 499);
+        if (idsSicredi) query = query.in("boleto_id", idsSicredi);
+        const { data, error } = await query.range(offset, offset + 499).abortSignal(signal);
         if (error)
           throw new Error(
             "Tarifas da API indisponíveis. Confira o acesso e a instalação da fase280.",
@@ -425,12 +428,15 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
   });
   const statusTarifas = useQuery({
     queryKey: [...["sicredi-tarifas-status", session?.user.id, centro], getModalidade()],
+    staleTime: 60_000,
     enabled: !!client && !!session && canFinance && (temSicredi || bancoSicrediConfirmado),
     refetchInterval: 60_000,
-    queryFn: async () => {
-      const { data, error } = await client!.rpc("sicredi_tarifas_status_280", {
-        _centro: centro || null,
-      });
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client!
+        .rpc("sicredi_tarifas_status_280", {
+          _centro: centro || null,
+        })
+        .abortSignal(signal);
       if (error) throw new Error("Não foi possível conferir o agendamento das tarifas.");
       return data as {
         ultima_consulta: string | null;
@@ -444,12 +450,12 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
     queryKey: [
       ...["sicredi-tarifa-financeiro-lista", session?.user.id, centro],
       getModalidade(),
-      idsTarifas,
+      idsSicredi,
     ],
     staleTime: 60_000,
     enabled: !!client && !!session && canFinance && temSicredi,
     refetchInterval: 60_000,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const rows: Row[] = [];
       for (let offset = 0; ; offset += 500) {
         let query = client!
@@ -458,8 +464,8 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
           .order("boleto_id")
           .order("data_lancamento");
         if (centro) query = query.eq("centro_id", centro);
-        if (idsTarifas) query = query.in("boleto_id", idsTarifas);
-        const { data, error } = await query.range(offset, offset + 499);
+        if (idsSicredi) query = query.in("boleto_id", idsSicredi);
+        const { data, error } = await query.range(offset, offset + 499).abortSignal(signal);
         if (error) throw new Error("Confira o acesso e a instalação financeira da fase282.");
         rows.push(...(data ?? []));
         if (!data || data.length < 500) break;
@@ -474,10 +480,10 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
   });
   const tarifasSicoob = useQuery({
     staleTime: 60_000,
-    queryKey: ["sicoob-tarifas-financeiro", session?.user.id, centro, getModalidade(), idsTarifas],
+    queryKey: ["sicoob-tarifas-financeiro", session?.user.id, centro, getModalidade(), idsSicoob],
     enabled: !!client && !!session && canFinance && visiveis.some((b) => b["banco"] === "sicoob"),
     refetchInterval: 60_000,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const rows: Row[] = [];
       let incluirDescricao = true;
       for (let offset = 0; ; offset += 500) {
@@ -490,8 +496,11 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
             .order("boleto_id")
             .order("transaction_id");
           if (centro) query = query.eq("centro_id", centro);
-          if (idsTarifas) query = query.in("boleto_id", idsTarifas);
-          return query.range(offset, offset + 499).returns<Row[]>();
+          if (idsSicoob) query = query.in("boleto_id", idsSicoob);
+          return query
+            .range(offset, offset + 499)
+            .abortSignal(signal)
+            .returns<Row[]>();
         };
         let { data, error } = await buscar(incluirDescricao);
         // A listagem continua funcionando antes da instalação da fase396.
