@@ -1,3 +1,4 @@
+import { eventoFinanceiro, cobrancasParaConferir } from "@/lib/historico-baixa";
 import { lerPaginas } from "@/lib/paginacao";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -15,16 +16,23 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 type Row = Record<string, unknown>;
-type Evento = { id: string; data: string; titulo: string; detalhe: string };
+type Evento = { id: string; data: string; titulo: string; detalhe: string; usuario?: string };
 export function HistoricoTitulo({ titulo }: { titulo: Row }) {
   const [open, setOpen] = useState(false);
-  const { client, user } = useSupabase();
+  const { client, user, roles } = useSupabase();
   const acesso = useAcesso();
   const id = String(titulo["id"]);
   const q = useQuery({
-    queryKey: ["historico-titulo", user?.id, id, acesso.pode("/boletos")],
+    queryKey: [
+      "historico-titulo",
+      user?.id,
+      roles.join(","),
+      id,
+      titulo["status"],
+      acesso.pode("/boletos"),
+    ],
     enabled: !!client && open,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const errors: string[] = [];
       const events: Evento[] = [];
       if (titulo["created_at"])
@@ -35,16 +43,24 @@ export function HistoricoTitulo({ titulo }: { titulo: Row }) {
           detalhe: `Documento ${titulo["documento"] ?? "—"} · parcela ${titulo["parcela"] ?? "—"} · ${brl(titulo["valor"])}`,
         });
       const [mov, books, cartorio] = await Promise.all([
-        client!
-          .from("movimentos_financeiros")
-          .select("*", { count: "exact" })
-          .eq("conta_receber_id", id)
-          .order("data", { ascending: false })
-          .limit(100),
+        lerPaginas<Row>((inicio, fim) =>
+          client!
+            .from("movimentos_financeiros")
+            .select("id,data,created_at,created_by,tipo,origem,valor,descricao,status,estorno_de")
+            .eq("conta_receber_id", id)
+            .order("created_at", { ascending: false })
+            .order("id")
+            .range(inicio, fim)
+            .abortSignal(signal),
+        )
+          .then((data) => ({ data, error: false }))
+          .catch(() => ({ data: [] as Row[], error: true })),
         acesso.pode("/boletos")
           ? client!
               .from("boletos")
-              .select("*")
+              .select(
+                "id,conta_receber_id,nosso_numero,canal,status,erro,created_at,data_liquidacao,valor_liquidado",
+              )
               .eq("conta_receber_id", id)
               .order("created_at", { ascending: false })
               .limit(100)
@@ -75,18 +91,24 @@ export function HistoricoTitulo({ titulo }: { titulo: Row }) {
           detalhe: `${e["banco"] === "sicoob" ? "Sicoob" : "Sicredi"} · nosso número ${(e["boleto"] as Row | null)?.["nosso_numero"] ?? "—"} · referência pela data da tarifa importada · ${String(e["descricao"] ?? "")}`,
         });
       if (mov.error) errors.push("Recebimentos indisponíveis. Tente atualizar.");
-      else
-        for (const r of (mov.data ?? []) as unknown as Row[])
-          events.push({
-            id: `mov:${r["id"]}`,
-            data: String(r["created_at"] ?? r["data"]),
-            titulo: r["tipo"] === "entrada" ? "Recebimento lançado" : "Movimentação financeira",
-            detalhe: `${brl(r["valor"])} · ${r["descricao"] ?? ""}`,
-          });
-      if (mov.count && mov.count > 100)
-        errors.push(
-          "Exibindo os 100 movimentos mais recentes. Consulte Conciliação / movimentações para o histórico completo.",
-        );
+      const autores = [
+        ...new Set(mov.data.map((r) => String(r["created_by"] ?? "")).filter(Boolean)),
+      ];
+      const nomes = new Map<string, string>();
+      for (let inicio = 0; inicio < autores.length; inicio += 75) {
+        const perfis = await client!
+          .from("profiles")
+          .select("id,nome")
+          .in("id", autores.slice(inicio, inicio + 75))
+          .abortSignal(signal);
+        if (perfis.error) {
+          errors.push("Não foi possível consultar os nomes dos usuários.");
+          break;
+        }
+        for (const perfil of perfis.data ?? [])
+          nomes.set(String(perfil.id), String(perfil.nome ?? ""));
+      }
+      for (const r of mov.data) events.push(eventoFinanceiro(r, nomes));
       if (books.error) errors.push("Dados dos boletos indisponíveis. Tente atualizar.");
       const boletos = (books.data ?? []) as unknown as Row[];
       for (const b of boletos)
@@ -140,6 +162,7 @@ export function HistoricoTitulo({ titulo }: { titulo: Row }) {
             });
       }
       return {
+        conferir: cobrancasParaConferir(titulo, boletos),
         events: events.sort((a, b) => (Date.parse(b.data) || 0) - (Date.parse(a.data) || 0)),
         errors,
       };
@@ -177,6 +200,16 @@ export function HistoricoTitulo({ titulo }: { titulo: Row }) {
             </p>
           ) : (
             <>
+              {!!q.data?.conferir.length && (
+                <p
+                  role="alert"
+                  className="rounded-lg border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950"
+                >
+                  Título pago no financeiro. Ainda consta como registrado no sistema o boleto{" "}
+                  {q.data.conferir.join(", ")}. Confira a situação no banco antes de qualquer nova
+                  baixa ou cancelamento.
+                </p>
+              )}
               {q.data?.errors.map((e) => (
                 <p key={e} role="alert" className="text-xs text-destructive">
                   {e}
@@ -186,6 +219,7 @@ export function HistoricoTitulo({ titulo }: { titulo: Row }) {
                 {q.data?.events.map((e) => (
                   <li key={e.id}>
                     <p className="text-xs text-muted-foreground">
+                      {e.usuario && "Registro · "}
                       {e.data && !isNaN(Date.parse(e.data))
                         ? e.data.length === 10
                           ? dataBr(e.data)
@@ -193,6 +227,11 @@ export function HistoricoTitulo({ titulo }: { titulo: Row }) {
                         : "Data não disponível"}
                     </p>
                     <h3 className="mt-1 text-sm font-medium">{e.titulo}</h3>
+                    {e.usuario && (
+                      <p className="mt-1 break-words text-sm">
+                        Usuário do lançamento · {e.usuario}
+                      </p>
+                    )}
                     <p className="mt-1 break-words text-xs text-muted-foreground">{e.detalhe}</p>
                   </li>
                 ))}
@@ -203,10 +242,11 @@ export function HistoricoTitulo({ titulo }: { titulo: Row }) {
                 </p>
               )}
               <p className="text-xs text-muted-foreground">
-                Solicitações mostram o estado atual; os horários de confirmação só aparecem quando
-                existe um evento registrado. Cartório e Sustação usam as datas das tarifas como
-                referência. Recebimentos, boletos, CNAB e alterações de vencimento mostram até 100
-                registros por fonte.
+                Horários de registro em Brasília. Integrações bancárias também podem usar uma conta
+                de usuário. O nome registrado por si só não comprova uma ação manual. Solicitações
+                mostram o estado atual; os horários de confirmação só aparecem quando existe um
+                evento registrado. Cartório e Sustação usam as datas das tarifas como referência.
+                Boletos, CNAB e alterações de vencimento mostram até 100 registros por fonte.
               </p>
             </>
           )}

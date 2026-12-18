@@ -1,5 +1,14 @@
 [
   {
+    "versao": "1.87.3",
+    "data": "2026-12-18",
+    "titulo": "Identificar o usuário e o horário das baixas em Contas a receber",
+    "motivo": "Facilitar a conferência de pagamentos e de cobranças que permanecem registradas.",
+    "novidades": [
+      "O histórico da parcela exibe o usuário do lançamento, a data e a hora do registro, a data financeira e os estornos. Um aviso identifica boletos registrados vinculados a títulos pagos."
+    ]
+  },
+  {
     "versao": "1.87.2",
     "data": "2026-12-18",
     "titulo": "Agilizar os pedidos na Separação e contar divergências no painel",
