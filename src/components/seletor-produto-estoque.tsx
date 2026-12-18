@@ -1,3 +1,4 @@
+import { buscarNoEstoque, prepararSeletorEstoque } from "@/lib/busca-estoque";
 import { useMemo, useState } from "react";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -25,18 +26,12 @@ export function SeletorProdutoEstoque({
 }) {
   const [aberto, setAberto] = useState(false),
     [busca, setBusca] = useState("");
-  const selecionado = produtos.find((p) => p["id"] === value);
-  const encontrados = useMemo(() => {
-    const normalizar = (s: unknown) =>
-      String(s ?? "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase();
-    const termo = normalizar(busca).trim();
-    return produtos
-      .filter((p) => !termo || normalizar(p["codigo"] + " " + p["descricao"]).includes(termo))
-      .sort((a, b) => String(a["descricao"]).localeCompare(String(b["descricao"]), "pt-BR"));
-  }, [produtos, busca]);
+  const selecionado = useMemo(
+    () => (value ? produtos.find((p) => p["id"] === value) : undefined),
+    [produtos, value],
+  );
+  const lista = useMemo(() => (aberto ? prepararSeletorEstoque(produtos) : []), [aberto, produtos]);
+  const encontrados = useMemo(() => buscarNoEstoque(lista, busca), [lista, busca]);
   return (
     <Popover
       open={aberto}
@@ -73,7 +68,7 @@ export function SeletorProdutoEstoque({
           />
           <CommandList>
             <CommandEmpty>Nenhum produto encontrado.</CommandEmpty>
-            {encontrados.slice(0, 50).map((p) => (
+            {encontrados.slice(0, 50).map(({ produto: p }) => (
               <CommandItem
                 key={String(p["id"])}
                 value={String(p["id"])}

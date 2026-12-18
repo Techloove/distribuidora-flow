@@ -6,6 +6,7 @@
     "resumo": "Entenda o menu, o perfil de acesso e a loja selecionada.",
     "modulos": [],
     "passos": [
+      "Em Estoque, pesquise pelo código ou pela descrição em Movimentar, Saldos e Histórico. A busca aceita palavras sem acentos. No seletor de Estoque e Inventário, digite mais caracteres para refinar os primeiros 50 resultados.",
       "Em Devoluções, selecione um registro para consultar os produtos dos itens. Rascunhos com permissão de edição carregam o catálogo completo. Se a consulta dos itens ou produtos falhar, use Tentar novamente.",
       "Ao abrir um pedido, o sistema busca os dados dos produtos já incluídos. Para adicionar itens, use o catálogo da loja. Em Boletos, as consultas de tarifas da página são separadas por banco e podem ser reaproveitadas por até um minuto.",
       "Com a fase 412, ao quitar um título com boleto ativo em Contas a receber, escolha Solicitar cancelamento ou Manter boleto ativo com justificativa. Em lote, decida por boleto. Após salvar o pagamento, o administrador autorizado confirma cada envio ao banco. Fechar sem enviar deixa a cobrança para revisão em Boletos. Pagamento parcial preserva a cobrança. A decisão fica nos históricos da parcela e do boleto.",

@@ -1,5 +1,15 @@
 [
   {
+    "versao": "1.88.4",
+    "data": "2026-12-18",
+    "titulo": "Agilizar a busca de produtos em Estoque e Inventário",
+    "motivo": "Evitar ordenar todo o catálogo a cada tecla e interromper consultas de estoque ao trocar de loja.",
+    "novidades": [
+      "O seletor de Estoque e Inventário prepara a lista ao abrir e reaproveita a ordenação durante a busca.",
+      "Saldos e Histórico aceitam pesquisas sem acentos por código e descrição."
+    ]
+  },
+  {
     "versao": "1.88.3",
     "data": "2026-12-18",
     "titulo": "Agilizar a consulta de devoluções",

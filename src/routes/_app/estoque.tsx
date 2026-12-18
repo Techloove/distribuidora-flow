@@ -1,3 +1,5 @@
+import { normalizarBuscaSelecao } from "@/lib/busca-selecao";
+import { textoProdutoEstoque } from "@/lib/busca-estoque";
 import { indexarPrimeiro } from "@/lib/indices-listas";
 import { useListaPaginada } from "@/components/ui/lista-paginada";
 import { estoqueMinimoExibido } from "@/lib/formatacao";
@@ -73,43 +75,47 @@ function EstoquePage() {
     roles.includes("estoque") ||
     roles.includes("expedicao");
 
+  const perfil = roles.slice().sort().join(",");
   const produtos = useQuery({
-    queryKey: ["produtos", "estoque", user?.id],
+    queryKey: ["produtos", "estoque", user?.id, perfil],
     staleTime: 60_000,
-    enabled: !!client,
-    queryFn: async () => {
+    enabled: !!client && !!centro,
+    queryFn: async ({ signal }) => {
       return await lerPaginas<Row>((inicio, fim) =>
         client!
           .from("produtos_consulta_324")
           .select("id,codigo,descricao,unidade")
           .order("id")
-          .range(inicio, fim),
+          .range(inicio, fim)
+          .abortSignal(signal),
       );
     },
   });
 
   const disponibilidade = useQuery({
-    queryKey: ["estoque_disponivel", "loja", centro],
+    queryKey: ["estoque_disponivel", "loja", centro, user?.id, perfil],
     enabled: !!client && !!centro,
-    queryFn: async () =>
+    queryFn: async ({ signal }) =>
       await lerPaginas<Row>((inicio, fim) =>
         client!
           .rpc("saldos_estoque_loja_271", { _centro: centro })
           .order("produto_id")
-          .range(inicio, fim),
+          .range(inicio, fim)
+          .abortSignal(signal),
       ),
   });
   const minimos = useQuery({
-    queryKey: ["estoque-minimos-379", centro],
+    queryKey: ["estoque-minimos-379", centro, user?.id, perfil],
     enabled: !!client && !!centro && aba === "saldos",
     staleTime: 60_000,
     refetchInterval: aba === "saldos" ? 60_000 : false,
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       lerPaginas<Row>((inicio, fim) =>
         client!
           .rpc("estoque_minimos_loja_379", { _centro: centro })
           .order("produto_id")
-          .range(inicio, fim),
+          .range(inicio, fim)
+          .abortSignal(signal),
       ),
   });
   const minimosPorProduto = useMemo(
@@ -138,16 +144,16 @@ function EstoquePage() {
   }, [disponibilidade.data]);
   const reservadoProduto = (produto: unknown) => reservasPorProduto.get(String(produto));
   const movimentos = useQuery({
-    queryKey: ["estoque_movimentos", centro],
+    queryKey: ["estoque_movimentos", centro, user?.id, perfil],
     enabled: !!client && !!centro && aba === "historico",
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       let q = client!
         .from("estoque_movimentos")
         .select("id,created_at,produto_id,tipo,quantidade,origem")
         .order("created_at", { ascending: false })
         .limit(80);
       if (centro) q = q.eq("centro_id", centro);
-      const { data, error } = await q;
+      const { data, error } = await q.abortSignal(signal);
       if (error) throw new Error(error.message);
       return (data ?? []) as Row[];
     },
@@ -219,26 +225,20 @@ function EstoquePage() {
     [produtosPorId],
   );
 
+  const textosProdutos = useMemo(
+    () => new Map((produtos.data ?? []).map((p) => [p["id"], textoProdutoEstoque(p)])),
+    [produtos.data],
+  );
   const produtosFiltrados = useMemo(() => {
     let list = produtosDaLoja;
     const f = filtros;
-    const termo = (f["busca"] ?? "").trim().toLowerCase();
-    if (termo) {
-      list = list.filter(
-        (p) =>
-          String(p["descricao"] ?? "")
-            .toLowerCase()
-            .includes(termo) ||
-          String(p["codigo"] ?? "")
-            .toLowerCase()
-            .includes(termo),
-      );
-    }
+    const termo = normalizarBuscaSelecao(f["busca"] ?? "");
+    if (termo) list = list.filter((p) => textosProdutos.get(p["id"])?.includes(termo));
     if (f["somenteAbaixo"] === "1") {
       list = list.filter((p) => saldoProduto(p["id"]) <= Number(p["estoque_minimo"] ?? 0));
     }
     return list;
-  }, [produtosDaLoja, filtros, saldoProduto]);
+  }, [produtosDaLoja, filtros, saldoProduto, textosProdutos]);
 
   const movimentosFiltrados = useMemo(() => {
     let list = movimentos.data ?? [];
@@ -247,18 +247,10 @@ function EstoquePage() {
     if (f["de"]) list = list.filter((m) => String(m["created_at"] ?? "").slice(0, 10) >= f["de"]!);
     if (f["ate"])
       list = list.filter((m) => String(m["created_at"] ?? "").slice(0, 10) <= f["ate"]!);
-    const termo = (f["busca"] ?? "").trim().toLowerCase();
-    if (termo) {
-      list = list.filter(
-        (m) =>
-          produtoName(m["produto_id"]).toLowerCase().includes(termo) ||
-          String(produtosPorId.get(m["produto_id"])?.["codigo"] ?? "")
-            .toLowerCase()
-            .includes(termo),
-      );
-    }
+    const termo = normalizarBuscaSelecao(f["busca"] ?? "");
+    if (termo) list = list.filter((m) => textosProdutos.get(m["produto_id"])?.includes(termo));
     return list;
-  }, [movimentos.data, filtros, produtoName, produtosPorId]);
+  }, [movimentos.data, filtros, textosProdutos]);
   const pagina = useListaPaginada(produtosFiltrados, [centro, filtros]);
 
   return (
@@ -371,10 +363,7 @@ function EstoquePage() {
                         <p className="text-xs text-muted-foreground">{s.nome}</p>
                         <p className="font-semibold">
                           {disponibilidade.isPending || disponibilidade.isError ? "—" : s.valor}{" "}
-                          {String(
-                            produtos.data?.find((p) => p["id"] === form.produto_id)?.["unidade"] ??
-                              "",
-                          )}
+                          {String(produtosPorId.get(form.produto_id)?.["unidade"] ?? "")}
                         </p>
                       </div>
                     ))}
@@ -422,10 +411,7 @@ function EstoquePage() {
                           : saldoProduto(form.produto_id) +
                             (form.tipo === "saida" ? -1 : 1) * Number(form.quantidade)
                         ).toLocaleString("pt-BR", { maximumFractionDigits: 3 })}{" "}
-                        {String(
-                          produtos.data?.find((p) => p["id"] === form.produto_id)?.["unidade"] ??
-                            "",
-                        )}
+                        {String(produtosPorId.get(form.produto_id)?.["unidade"] ?? "")}
                       </p>
                     </div>
                   )}
@@ -644,13 +630,13 @@ function EstoquePage() {
             <div className="print-area">
               <h2 className="mb-2 text-sm font-semibold text-foreground">Últimos movimentos</h2>
               <div className="rounded-lg border border-border bg-card">
-                {movimentos.isLoading ? (
+                {movimentos.isLoading || produtos.isLoading ? (
                   <div className="py-10 text-center text-sm text-muted-foreground">
                     Carregando...
                   </div>
-                ) : movimentos.isError ? (
+                ) : movimentos.isError || produtos.isError ? (
                   <div className="p-6 text-sm text-destructive">
-                    {(movimentos.error as Error).message}
+                    {(movimentos.error ?? produtos.error)?.message}
                     <p className="mt-2 text-xs text-muted-foreground">
                       Tente atualizar a página. Se o problema continuar, solicite a conferência do
                       acesso e da versão do banco ao administrador.
