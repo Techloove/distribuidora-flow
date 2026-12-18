@@ -6,6 +6,7 @@
     "resumo": "Entenda o menu, o perfil de acesso e a loja selecionada.",
     "modulos": [],
     "passos": [
+      "Planejamento de Compras exibe até 50 linhas por página. Selecionar todos abrange o filtro inteiro. A impressão considera todas as páginas e a exportação usa a seleção ou, sem seleção, a lista filtrada. Na conciliação de extratos, consulte Pendentes para ver sugestões de vínculo.",
       "Em Pedidos e Compras, busque o produto por nome ou código. Quando disponíveis, EAN e SKU também servem para a busca. Na lista, est. indica o estoque e C indica a quantidade comprada com recebimento pendente.",
       "Em Compras, selecione o XML para carregar fornecedores e produtos. Pesquise o produto pelo código do ERP ou pela descrição e confira a unidade. Ao trocar de arquivo, selecione novamente o fornecedor e refaça as associações.",
       "Em Estoque, pesquise pelo código ou pela descrição em Movimentar, Saldos e Histórico. A busca aceita palavras sem acentos. No seletor de Estoque e Inventário, digite mais caracteres para refinar os primeiros 50 resultados.",

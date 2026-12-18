@@ -1,5 +1,15 @@
 [
   {
+    "versao": "1.88.7",
+    "data": "2026-12-18",
+    "titulo": "Agilizar conciliação, tarifas, planejamento de compras e intermediação",
+    "motivo": "Reduzir consultas bancárias internas e buscas repetidas durante a conferência de listas extensas.",
+    "novidades": [
+      "A conciliação busca sugestões apenas nas pendências. A conferência de tarifas reaproveita os lançamentos por data.",
+      "Planejamento de Compras mostra 50 linhas por página e mantém os totais do filtro. Intermediação reaproveita as listas de produtos e cotações."
+    ]
+  },
+  {
     "versao": "1.88.6",
     "data": "2026-12-18",
     "titulo": "Agilizar a seleção de produtos e a consulta de romaneios e inventários",

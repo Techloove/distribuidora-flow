@@ -1,3 +1,4 @@
+import { agruparPorChave } from "./indices-listas";
 export type Registro = Record<string, unknown>;
 
 export function prioridadeComercial(r: Registro, hoje: string) {
@@ -96,12 +97,26 @@ export function candidatosConciliacao(linha: Registro, movimentos: Registro[]) {
       (m) =>
         m["conta_id"] === linha["conta_id"] &&
         m["status"] === "ativo" &&
-        Math.round(Number(linha["valor"]) * 100) ===
-          Math.round(Number(m["valor"]) * (m["tipo"] === "entrada" ? 100 : -100)),
+        Math.round(Number(linha["valor"]) * 100) === centavosMovimento(m),
     )
     .sort(
       (a, b) =>
         Math.abs(Date.parse(String(a["data"])) - Date.parse(String(linha["data"]))) -
         Math.abs(Date.parse(String(b["data"])) - Date.parse(String(linha["data"]))),
     );
+}
+
+function centavosMovimento(m: Registro) {
+  return Math.round(Number(m["valor"]) * (m["tipo"] === "entrada" ? 100 : -100));
+}
+
+export function sugestoesExtrato(linhas: Registro[], movimentos: Registro[]) {
+  const porValor = agruparPorChave(movimentos, centavosMovimento);
+  const resultado = new Map<Registro, Registro[]>();
+  for (const linha of linhas) {
+    if (linha["movimento_id"] != null) continue;
+    const grupo = porValor.get(Math.round(Number(linha["valor"]) * 100));
+    if (grupo) resultado.set(linha, candidatosConciliacao(linha, grupo));
+  }
+  return resultado;
 }

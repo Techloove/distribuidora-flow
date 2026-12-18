@@ -1,5 +1,6 @@
+import { indexarPrimeiro } from "@/lib/indices-listas";
 import { SearchSelect } from "@/components/ui/search-select";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useSupabase } from "@/lib/supabase-provider";
@@ -97,8 +98,9 @@ export function TarifasFinanceiro({ boleto, dados }: { boleto: Row; dados: Row[]
       ]);
       if (accounts.error || cats.error || titulo.error)
         throw new Error("Não foi possível carregar conta e categoria. Confira suas permissões.");
+      const categoriasPorId = indexarPrimeiro(cats.data ?? [], (c) => c.id);
       const categorias = (cats.data ?? []).filter((c) => {
-        const pai = cats.data?.find((p) => p.id === c.parent_id);
+        const pai = categoriasPorId.get(c.parent_id);
         return (
           c.ativo &&
           c.tipo === "despesa" &&
@@ -165,13 +167,18 @@ export function TarifasFinanceiro({ boleto, dados }: { boleto: Row; dados: Row[]
     },
     onError: (e: Error) => toast.error(e.message),
   });
+  const porDia = useMemo(
+    () => indexarPrimeiro(lancamentos.data ?? [], (l) => l["data_lancamento"]),
+    [lancamentos.data],
+  );
+  const diasApi = useMemo(() => new Set(dados.map((d) => d["data_lancamento"])), [dados]);
   const erro = config.error ?? lancamentos.error ?? opcoes.error;
   return (
     <div className="space-y-4">
       <h3 className="font-semibold">Tarifas e despesas confirmadas pelo Sicredi</h3>
       {dados.map((d) => {
         const dia = String(d["data_lancamento"]);
-        const l = lancamentos.data?.find((x) => x["data_lancamento"] === dia);
+        const l = porDia.get(dia);
         const itens = Array.isArray(d["debitos"]) ? (d["debitos"] as Row[]) : [];
         return (
           <div key={dia} className="space-y-2 rounded-lg border p-3 text-sm">
@@ -221,7 +228,7 @@ export function TarifasFinanceiro({ boleto, dados }: { boleto: Row; dados: Row[]
         );
       })}
       {lancamentos.data
-        ?.filter((l) => !dados.some((d) => d["data_lancamento"] === l["data_lancamento"]))
+        ?.filter((l) => !diasApi.has(l["data_lancamento"]))
         .map((l) => (
           <p key={String(l["data_lancamento"])} className="rounded-lg border p-3 text-sm">
             {dataBr(l["data_lancamento"])} · Retorno da API não disponível nesta consulta.{" "}

@@ -1,3 +1,4 @@
+import { useListaPaginada } from "@/components/ui/lista-paginada";
 import { estoqueMinimoExibido } from "@/lib/formatacao";
 import { useCentroValido } from "@/lib/centros-acesso";
 import { filtrarCentro } from "@/lib/centro-store";
@@ -113,10 +114,18 @@ export function PlanejamentoCompras() {
     () => dadosDaLoja.map((r) => ({ r, c: calcularCompra(r, config) })),
     [dadosDaLoja, config],
   );
-  const opcoes = (campo: string) =>
-    [...new Set(dadosDaLoja.map((r) => String(r[campo] ?? "")).filter(Boolean))]
-      .sort()
-      .map((v) => ({ value: v, label: v }));
+  const opcoes = useMemo(
+    () =>
+      new Map(
+        ["grupo", "marca", "fornecedor"].map((campo) => [
+          campo,
+          [...new Set(dadosDaLoja.map((r) => String(r[campo] ?? "")).filter(Boolean))]
+            .sort()
+            .map((v) => ({ value: v, label: v })),
+        ]),
+      ),
+    [dadosDaLoja],
+  );
   const rows = useMemo(() => {
     const termo = (filtros["busca"] ?? "").trim().toLocaleLowerCase("pt-BR");
     const result = calculados.filter(
@@ -138,6 +147,7 @@ export function PlanejamentoCompras() {
             String(a.r["descricao"]).localeCompare(String(b.r["descricao"]), "pt-BR"),
     );
   }, [calculados, filtros]);
+  const pagina = useListaPaginada(rows, [cv.centro, config, filtros]);
   const selecao = rows.filter(({ r }) => selecionados.has(chave(r))),
     exportados = selecao.length ? selecao : rows;
   const atual = calculados.find(({ r }) => chave(r) === detalhe);
@@ -440,7 +450,7 @@ export function PlanejamentoCompras() {
             label={k === "fornecedor" ? "Último fornecedor" : k === "grupo" ? "Grupo" : "Marca"}
             value={filtros[k] ?? ""}
             onChange={(v) => setF(k, v)}
-            options={opcoes(k)}
+            options={opcoes.get(k) ?? []}
           />
         ))}
         <FilterSelect
@@ -485,6 +495,7 @@ export function PlanejamentoCompras() {
             )}
           </p>
         </div>
+        {pagina.controles}
         <p className="hidden p-3 text-xs print:block">
           Loja: {nomeLoja} · {METODOS_COMPRA[config.metodo]} · {BASES_CONSUMO[config.base]} ·
           cobertura {config.cobertura}d · segurança {config.seguranca}d · ajuste {config.ajuste}% ·
@@ -558,7 +569,7 @@ export function PlanejamentoCompras() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.map(({ r, c }) => (
+              {pagina.itens.map(({ r, c }) => (
                 <TableRow key={chave(r)}>
                   <TableCell data-label="Selecionar" className="no-print">
                     <input

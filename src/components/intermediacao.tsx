@@ -1,6 +1,7 @@
+import { indexarPrimeiro } from "@/lib/indices-listas";
 import { SearchSelect } from "@/components/ui/search-select";
 import { HistoricoIntermediacaoCliente } from "./historico-intermediacao-cliente";
-import { useEffect, useState, useId } from "react";
+import { useEffect, useState, useId, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "./ui/dialog";
@@ -142,14 +143,21 @@ export function CotacoesIntermediacao({
     },
   });
   const ultimas = cotacoes.data ?? [];
-  const nome = (id: string) =>
-    String(produtos.data?.find((p) => p["id"] === id)?.["descricao"] ?? id);
-  const lista = (produtos.data ?? []).filter((p) =>
-    `${p["codigo"] ?? ""} ${p["descricao"] ?? ""}`
-      .toLocaleLowerCase("pt-BR")
-      .includes(busca.trim().toLocaleLowerCase("pt-BR")),
+  const porProduto = useMemo(
+    () => indexarPrimeiro(produtos.data ?? [], (p) => p["id"]),
+    [produtos.data],
   );
-  const cotacaoPorProduto = new Map(ultimas.map((c) => [c.produto_id, c]));
+  const nome = (id: string) => String(porProduto.get(id)?.["descricao"] ?? id);
+  const lista = useMemo(() => {
+    const termo = busca.trim().toLocaleLowerCase("pt-BR");
+    return (produtos.data ?? []).filter((p) =>
+      `${p["codigo"] ?? ""} ${p["descricao"] ?? ""}`.toLocaleLowerCase("pt-BR").includes(termo),
+    );
+  }, [produtos.data, busca]);
+  const cotacaoPorProduto = useMemo(
+    () => new Map((cotacoes.data ?? []).map((c) => [c.produto_id, c])),
+    [cotacoes.data],
+  );
   return (
     <section className="space-y-4 rounded-xl border bg-card p-4">
       <div>
@@ -758,23 +766,28 @@ export function ItensIntermediacao({
   const acesso = useAcessoIntermediacao(String(doc["centro_id"]));
   const cotacoes = useCotacoes(String(doc["centro_id"]), dataBaseIntermediacao(doc));
   const [form, setForm] = useState({ ...vazio });
+  const porProduto = useMemo(() => indexarPrimeiro(produtos, (p) => p["id"]), [produtos]);
+  const porCotacao = useMemo(
+    () => indexarPrimeiro(cotacoes.data ?? [], (c) => c.produto_id),
+    [cotacoes.data],
+  );
   useEffect(() => {
     if (!form.produto || form.id || form.cotacao) return;
-    const c = cotacoes.data?.find((c) => c.produto_id === form.produto);
+    const c = porCotacao.get(form.produto);
     if (c)
       setForm((s) =>
         s.produto === c.produto_id && !s.id && !s.cotacao
           ? { ...s, cotacao: c.id, fabrica: Number(c.custo_fabrica) }
           : s,
       );
-  }, [cotacoes.data, form.produto, form.id, form.cotacao]);
+  }, [porCotacao, form.produto, form.id, form.cotacao]);
 
   const editavel =
     propostaEditavel &&
     acesso.data === true &&
     ["rascunho", "digitacao"].includes(String(doc["status"]));
-  const nome = (id: unknown) => String(produtos.find((p) => p["id"] === id)?.["descricao"] ?? id);
-  const atual = (id: string) => (cotacoes.data ?? []).find((c) => c.produto_id === id);
+  const nome = (id: unknown) => String(porProduto.get(id)?.["descricao"] ?? id);
+  const atual = (id: string) => porCotacao.get(id);
   const conferir = () => {
     void qc.invalidateQueries({ queryKey: ["pedido_itens"] });
     void qc.invalidateQueries({ queryKey: ["vw_margem_pedido_209"] });

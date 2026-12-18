@@ -6,12 +6,12 @@ import { usePermissoesRotinas } from "@/lib/permissoes-rotinas";
 import { exportarCsv } from "@/lib/exportar";
 import { hojeSaoPaulo } from "@/lib/painel-trabalho";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useSupabaseAnalitico as useSupabase } from "@/lib/supabase-provider";
 import { brl } from "@/lib/formatacao";
 import {
-  candidatosConciliacao,
+  sugestoesExtrato,
   lerExtratoCsv,
   type Registro,
   type LinhaExtrato,
@@ -51,7 +51,7 @@ export function ConciliacaoExtrato() {
   const extrato = useQuery({
     queryKey: [...["extrato_bancario_linhas", user?.id, conta, pagina, situacao], getModalidade()],
     enabled: !!client && permitido && !!conta,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       let r = client!
         .from("extrato_bancario_linhas")
         .select("*", { count: "exact" })
@@ -60,7 +60,8 @@ export function ConciliacaoExtrato() {
       const { data, error, count } = await r
         .order("data", { ascending: false })
         .order("referencia")
-        .range(pagina * 50, pagina * 50 + 49);
+        .range(pagina * 50, pagina * 50 + 49)
+        .abortSignal(signal);
       if (error) throw new Error(error.message);
       return { rows: (data ?? []) as Registro[], count: count ?? 0 };
     },
@@ -75,8 +76,9 @@ export function ConciliacaoExtrato() {
       ],
       getModalidade(),
     ],
-    enabled: !!client && permitido && !!conta && !!extrato.data?.rows.length,
-    queryFn: async () => {
+    enabled:
+      !!client && permitido && !!conta && situacao === "pendente" && !!extrato.data?.rows.length,
+    queryFn: async ({ signal }) => {
       const datas = extrato.data!.rows.map((r) => String(r["data"])).sort();
       const inicio = new Date(datas[0] + "T12:00:00Z");
       inicio.setUTCDate(inicio.getUTCDate() - 7);
@@ -90,11 +92,16 @@ export function ConciliacaoExtrato() {
         .gte("data", inicio.toISOString().slice(0, 10))
         .lte("data", fim.toISOString().slice(0, 10))
         .order("data")
-        .limit(1000);
+        .limit(1000)
+        .abortSignal(signal);
       if (error) throw new Error(error.message);
       return { rows: (data ?? []) as Registro[], count };
     },
   });
+  const sugestoes = useMemo(
+    () => sugestoesExtrato(extrato.data?.rows ?? [], movimentos.data?.rows ?? []),
+    [extrato.data, movimentos.data],
+  );
   if (!permitido) return null;
   async function arquivo(file: File | undefined) {
     setLinhas([]);
@@ -212,13 +219,13 @@ export function ConciliacaoExtrato() {
             <option value="conciliado">Conciliadas</option>
           </select>
           <AvisoRotina erro={extrato.error} />
-          <AvisoRotina erro={movimentos.error} />
+          {situacao === "pendente" && <AvisoRotina erro={movimentos.error} />}
           {extrato.isPending ? (
             <p>Carregando extrato…</p>
           ) : (
             extrato.data?.rows.map((l) => {
               const id = String(l["id"]);
-              const candidatos = candidatosConciliacao(l, movimentos.data?.rows ?? []);
+              const candidatos = sugestoes.get(l) ?? [];
               return (
                 <article className="rounded border p-3 space-y-2 text-sm" key={id}>
                   <strong>
@@ -320,7 +327,7 @@ export function ConciliacaoExtrato() {
             Sugestões usam a mesma conta e valor, com movimentos até 7 dias antes/depois do período
             exibido. O servidor impede reutilizar uma movimentação.
           </p>
-          {(movimentos.data?.count ?? 0) > 1000 && (
+          {situacao === "pendente" && (movimentos.data?.count ?? 0) > 1000 && (
             <p className="text-xs text-amber-700">
               Os candidatos foram limitados a 1000 movimentos. Restrinja o período de extrato para
               conferir os restantes.
