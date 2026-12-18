@@ -29,3 +29,14 @@ test("escolhas independentes para vários boletos do mesmo título", () => {
   expect(d[1]?.decisao).toBe("");
   expect(montarDecisoes([], {})).toEqual([]);
 });
+test("aviso usa a data financeira da parcela mesmo com baixa pendente ou manutenção", () => {
+  const pago = { ...b, data_pagamento: "2026-12-17", data_liquidacao: "2026-12-18" };
+  expect(avisoCobranca(pago)).toBe("Financeiro pago em 17/12/2026 · baixar boleto");
+  expect(avisoCobranca({ ...pago, banco: "sicoob", pendente: true })).toContain(
+    "17/12/2026 · baixa solicitada",
+  );
+  expect(avisoCobranca({ ...pago, decisao: "manter" })).toContain("17/12/2026 · mantido ativo");
+  expect(avisoCobranca({ ...pago, data_pagamento: null })).toBe(
+    "Financeiro pago · data indisponível · baixar boleto",
+  );
+});

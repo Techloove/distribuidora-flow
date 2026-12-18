@@ -256,12 +256,31 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
     staleTime: 15_000,
     refetchInterval: 60_000,
     retry: false,
-    queryFn: ({ signal }) =>
-      lerPaginas<Cobranca>((inicio, fim) => {
+    queryFn: async ({ signal }) => {
+      const cobrancas = await lerPaginas<Cobranca>((inicio, fim) => {
         let q = client!.from("cobrancas_412").select("*").eq("pago", true);
         if (centro) q = q.eq("centro_id", centro);
         return q.order("id").range(inicio, fim).abortSignal(signal);
-      }),
+      });
+      // Cada boleto referencia uma parcela específica, inclusive em pedidos reemitidos.
+      const ids = [...new Set(cobrancas.map((b) => b.conta_receber_id))];
+      const datas = new Map<string, string | null>();
+      for (let i = 0; i < ids.length; i += 75) {
+        const { data, error } = await client!
+          .from("contas_receber")
+          .select("id,data_pagamento")
+          .eq("status", "pago")
+          .in("id", ids.slice(i, i + 75))
+          .abortSignal(signal);
+        // Uma falha na consulta complementar não deve ocultar os alertas de cobrança.
+        if (error) continue;
+        for (const titulo of data ?? []) datas.set(titulo.id, titulo.data_pagamento);
+      }
+      return cobrancas.map((b) => ({
+        ...b,
+        data_pagamento: datas.get(b.conta_receber_id) ?? null,
+      }));
+    },
   });
   const porPago = useMemo(() => new Map((pagos.data ?? []).map((b) => [b.id, b])), [pagos.data]);
   const alertas = useMemo(

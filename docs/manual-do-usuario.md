@@ -1,6 +1,6 @@
 # Manual do usuário — Caparaó System
 
-Versão 1.88.0 · 2026-12-18
+Versão 1.88.1 · 2026-12-18
 
 Este manual orienta o uso; não concede acesso aos módulos. Consulte a versão atual em Ajuda → Manual do usuário no sistema.
 
@@ -9,7 +9,7 @@ Este manual orienta o uso; não concede acesso aos módulos. Consulte a versão 
 Entenda o menu, o perfil de acesso e a loja selecionada.
 
 1. Com a fase 412, ao quitar um título com boleto ativo em Contas a receber, escolha Solicitar cancelamento ou Manter boleto ativo com justificativa. Em lote, decida por boleto. Após salvar o pagamento, o administrador autorizado confirma cada envio ao banco. Fechar sem enviar deixa a cobrança para revisão em Boletos. Pagamento parcial preserva a cobrança. A decisão fica nos históricos da parcela e do boleto.
-2. Em Boletos, o aviso vermelho mostra títulos pagos com cobranças ainda registradas, inclusive anteriores à fase 412. Ver boleto abre a cobrança. Confira o recebimento e a situação bancária antes de cancelar. Se a baixa já foi solicitada, consulte o resultado antes de qualquer nova ação.
+2. Em Boletos, o aviso vermelho mostra títulos pagos com cobranças ainda registradas, inclusive anteriores à fase 412. A data exibida no alerta é a do pagamento da parcela em Contas a receber. A liquidação bancária é indicada separadamente. Ver boleto abre a cobrança. Confira o recebimento e a situação bancária antes de cancelar. Se a baixa já foi solicitada, consulte o resultado antes de qualquer nova ação.
 3. Em Contas a receber, abra Opções e Histórico da parcela. Cada baixa mostra o perfil do lançamento conforme as permissões, o horário de registro em Brasília e a data financeira. Integrações bancárias também podem usar uma conta de usuário. Se a parcela estiver paga e o boleto ainda registrado, confira o retorno bancário e o extrato antes de fazer outra baixa ou solicitar o cancelamento.
 4. Com a fase 411, a Central de Pendências e o Dashboard mostram a quantidade de itens divergentes e até 40 detalhes na categoria, respeitando a loja, a modalidade e as permissões. Na Separação, ao voltar à mesma lista em até 15 segundos, o sistema pode reaproveitar a consulta recente. A atualização automática continua a cada 30 segundos com a tela ativa. Para conferir uma mudança imediatamente, use o botão de atualização da lista.
 5. Administradores podem abrir Central de Pendências e depois Central de Diagnóstico. A fase 409 verifica boletos de produção das duas modalidades nas lojas permitidas. Atualizar diagnóstico refaz a leitura. A lista mostra até 50 alertas e Copiar diagnóstico gera um resumo sem identificar clientes ou boletos. A última chamada da automação indica atividade do servidor e não confirma a disponibilidade do banco.
@@ -647,6 +647,12 @@ Cuidados:
 ## Histórico de versões
 
 Notas preservadas desde a primeira versão numerada. Consulte as instruções atuais para operar o sistema.
+
+### v1.88.1 · 2026-12-18 · Mostrar a data do pagamento financeiro nos alertas de boletos
+
+Motivo da atualização: Facilitar a conferência da quitação de parcelas com cobrança ainda registrada.
+
+- A faixa de alerta e a marcação de cada boleto exibem a data do pagamento em Contas a receber, inclusive quando a baixa bancária já foi solicitada.
 
 ### v1.88.0 · 2026-12-18 · Sinalizar boletos ativos após a quitação financeira
 

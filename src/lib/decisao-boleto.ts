@@ -1,6 +1,8 @@
+import { dataBr } from "./formatacao";
 export type Cobranca = {
   id: string;
   conta_receber_id: string;
+  data_pagamento?: string | null;
   banco: string;
   canal: string;
   ambiente: string;
@@ -22,9 +24,11 @@ export function montarDecisoes(cobrancas: Cobranca[], escolhas: Escolhas) {
   }));
 }
 export function avisoCobranca(b: Cobranca) {
-  if (b.pendente) return "Baixa solicitada · aguardando banco";
-  if (b.decisao === "manter") return "Financeiro pago · mantido ativo";
-  return "Financeiro pago · baixar boleto";
+  const data = dataBr(b.data_pagamento);
+  const pago = data === "—" ? "Financeiro pago · data indisponível" : "Financeiro pago em " + data;
+  if (b.pendente) return pago + " · baixa solicitada · aguardando banco";
+  if (b.decisao === "manter") return pago + " · mantido ativo";
+  return pago + " · baixar boleto";
 }
 export function rotuloDecisao(d: string) {
   return d === "manter"

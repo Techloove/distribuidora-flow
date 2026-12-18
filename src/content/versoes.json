@@ -1,5 +1,14 @@
 [
   {
+    "versao": "1.88.1",
+    "data": "2026-12-18",
+    "titulo": "Mostrar a data do pagamento financeiro nos alertas de boletos",
+    "motivo": "Facilitar a conferência da quitação de parcelas com cobrança ainda registrada.",
+    "novidades": [
+      "A faixa de alerta e a marcação de cada boleto exibem a data do pagamento em Contas a receber, inclusive quando a baixa bancária já foi solicitada."
+    ]
+  },
+  {
     "versao": "1.88.0",
     "data": "2026-12-18",
     "titulo": "Sinalizar boletos ativos após a quitação financeira",
