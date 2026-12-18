@@ -6,6 +6,7 @@
     "resumo": "Entenda o menu, o perfil de acesso e a loja selecionada.",
     "modulos": [],
     "passos": [
+      "Em Compras, selecione o XML para carregar fornecedores e produtos. Pesquise o produto pelo código do ERP ou pela descrição e confira a unidade. Ao trocar de arquivo, selecione novamente o fornecedor e refaça as associações.",
       "Em Estoque, pesquise pelo código ou pela descrição em Movimentar, Saldos e Histórico. A busca aceita palavras sem acentos. No seletor de Estoque e Inventário, digite mais caracteres para refinar os primeiros 50 resultados.",
       "Em Devoluções, selecione um registro para consultar os produtos dos itens. Rascunhos com permissão de edição carregam o catálogo completo. Se a consulta dos itens ou produtos falhar, use Tentar novamente.",
       "Ao abrir um pedido, o sistema busca os dados dos produtos já incluídos. Para adicionar itens, use o catálogo da loja. Em Boletos, as consultas de tarifas da página são separadas por banco e podem ser reaproveitadas por até um minuto.",

@@ -1,5 +1,15 @@
 [
   {
+    "versao": "1.88.5",
+    "data": "2026-12-18",
+    "titulo": "Agilizar a conferência de compras por XML",
+    "motivo": "Evitar criar uma cópia do catálogo para cada item da nota e reduzir o risco de usar o fornecedor do arquivo anterior.",
+    "novidades": [
+      "Os itens compartilham uma lista de produtos com pesquisa por código ou descrição.",
+      "A troca de XML limpa o fornecedor e as associações. Se os cadastros falharem ao carregar, use Tentar novamente."
+    ]
+  },
+  {
     "versao": "1.88.4",
     "data": "2026-12-18",
     "titulo": "Agilizar a busca de produtos em Estoque e Inventário",

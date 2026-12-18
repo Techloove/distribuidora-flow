@@ -17,7 +17,14 @@ type Opcao = {
   disabled: boolean;
   detail: string;
 };
-type Props = Omit<React.ComponentProps<"select">, "multiple" | "size">;
+type Props = Omit<React.ComponentProps<"select">, "multiple" | "size"> & {
+  catalogo?: {
+    lista: Opcao[];
+    porValor: Map<string, Opcao>;
+    indice: WeakMap<Opcao, TextoBuscaPreparado>;
+  };
+  aoEscolher?: (valor: string) => void;
+};
 function texto(node: React.ReactNode): string {
   return React.Children.toArray(node)
     .map((n) =>
@@ -58,6 +65,8 @@ function opcoes(node: React.ReactNode, desabilitado = false): Opcao[] {
 /** Substitui listas de referências preservando IDs, eventos, permissões e opções já carregadas. */
 export function SearchSelect({
   children,
+  catalogo,
+  aoEscolher,
   value,
   defaultValue,
   onChange,
@@ -85,14 +94,17 @@ export function SearchSelect({
   const ariaLabel = props["aria-label"],
     ariaLabelledby = props["aria-labelledby"];
   const { lista, indice } = React.useMemo(
-    () => ({
-      lista: opcoes(children),
-      indice: new WeakMap<Opcao, TextoBuscaPreparado>(),
-    }),
-    [children],
+    () =>
+      catalogo ?? {
+        lista: opcoes(children),
+        indice: new WeakMap<Opcao, TextoBuscaPreparado>(),
+      },
+    [children, catalogo],
   );
-  const atual = lista.find((o) => o.value === selecionado),
-    vazio = lista.find((o) => o.value === "");
+  const atual = catalogo
+      ? catalogo.porValor.get(selecionado)
+      : lista.find((o) => o.value === selecionado),
+    vazio = catalogo ? catalogo.porValor.get("") : lista.find((o) => o.value === "");
   const encontrados = React.useMemo(() => {
     if (!busca.trim()) return lista;
     const termo = prepararTermoBusca(busca);
@@ -140,6 +152,10 @@ export function SearchSelect({
     setOpen(false);
     setBusca("");
     setAtivo(-1);
+    if (catalogo) {
+      aoEscolher?.(o.value);
+      return;
+    }
     native.current.value = o.value;
     native.current.dispatchEvent(new Event("change", { bubbles: true }));
   }
@@ -175,7 +191,7 @@ export function SearchSelect({
         className="hidden"
         data-search-select-value="true"
       >
-        {children}
+        {catalogo ? <option value={selecionado}>{atual?.label}</option> : children}
       </select>
       <PopoverAnchor asChild>
         <div ref={anchor} data-search-select className="relative min-w-0 max-w-full">
