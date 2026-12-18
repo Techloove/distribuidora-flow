@@ -48,6 +48,14 @@ insert into sicoob_operacoes_316(boleto_id,tipo,estado) values('${id(4)}','emiss
     );
     await db.exec(centMigration);
     await db.exec(centMigration);
+    const ajuste407 =
+      "do $sicoob$" +
+      fs
+        .readFileSync("db/fase407_conciliacao_centavos.sql", "utf8")
+        .split("do $sicoob$")[1]
+        .split("notify pgrst")[0];
+    await db.exec(ajuste407);
+    await db.exec(ajuste407);
     if (process.argv.includes("--rapido"))
       await require("./check-sicoob-rapido-363.cjs")({ db, id });
     assert.equal(
@@ -257,7 +265,9 @@ insert into sicoob_operacoes_316(boleto_id,tipo,estado) values('${id(4)}','emiss
     await db.exec("begin");
     for (const [numero, delta, mora, ok] of [
       [20, 0.01, 15, true],
-      [30, 0.02, 15, false],
+      [30, 0.04, 15, true],
+      [60, 0.99, 15, true],
+      [70, 1, 15, false],
       [40, -0.01, 15, false],
       [50, 0.01, 0, false],
     ]) {
@@ -284,10 +294,10 @@ insert into sicoob_operacoes_316(boleto_id,tipo,estado) values('${id(4)}','emiss
         assert.equal((await call()).rows[0].r, "repetido");
         const cr = (await db.query("select * from contas_receber where id=$1", [id(numero)]))
           .rows[0];
-        assert.equal(Number(cr.valor_pago), 115.01);
-        assert.equal(Number(cr.acrescimo), 15.01);
+        assert.equal(Number(cr.valor_pago), 115 + delta);
+        assert.equal(Number(cr.acrescimo), 15 + delta);
         const b = (await db.query("select * from boletos where id=$1", [id(numero + 1)])).rows[0];
-        assert.equal(Number(b.sicoob_recebimento_359.valor), 115.01);
+        assert.equal(Number(b.sicoob_recebimento_359.valor), 115 + delta);
         assert.equal(Number(b.sicoob_recebimento_359.mora), 15);
         assert.equal(
           (

@@ -64,6 +64,10 @@ select set_config('request.jwt.claim.role','service_role',false);`);
     await db.exec(readSql("fase249_correcao_conta_recebimento.sql"));
     await db.exec(readSql("fase249_correcao_conta_recebimento.sql"));
     await db.exec(readSql("fase394_sicredi_arredondamento_liquidacao.sql"));
+    const ajuste407 =
+      readSql("fase407_conciliacao_centavos.sql").split("do $sicoob$")[0] + "commit;";
+    await db.exec(ajuste407);
+    await db.exec(ajuste407);
     const row = async (table, key, value) =>
       (
         await db.query(
@@ -185,19 +189,19 @@ select set_config('request.jwt.claim.role','service_role',false);`);
     );
     // O agendamento usa a mesma regra de arredondamento, sem duplicar o recebimento.
     const tc = await title(60);
-    await db.query("update contas_receber set valor=1358.93 where id=$1", [tc]);
+    await db.query("update contas_receber set valor=6044.67 where id=$1", [tc]);
     const bc = await prepare(tc);
-    await db.query("update boletos set status='registrado',nosso_numero='600000791' where id=$1", [
+    await db.query("update boletos set status='registrado',nosso_numero='600001127' where id=$1", [
       bc.id,
     ]);
     await db.exec("update sicredi_auto_config_247 set bloqueado_ate=null");
     const rc = (await db.query("select sicredi_auto_reservar_247($1) r", [segredo])).rows[0].r;
     assert(rc.itens.some((item) => item.id === bc.id || item.boleto_id === bc.id));
     const dc = {
-      data: "2026-12-02",
-      valor: 1401.95,
-      juros: 15.84,
-      multa: 27.17,
+      data: "2026-12-17",
+      valor: 6256.23,
+      juros: 90.63,
+      multa: 120.89,
       desconto: 0,
       abatimento: 0,
     };
@@ -212,7 +216,20 @@ select set_config('request.jwt.claim.role','service_role',false);`);
       "liquidado",
     );
     assert.equal((await row("contas_receber", "id", tc)).status, "pago");
-    assert.equal(Number((await row("contas_receber", "id", tc)).acrescimo), 0.01);
+    const titulo407 = await row("contas_receber", "id", tc);
+    assert.equal(Number(titulo407.acrescimo), 0.04);
+    assert.equal(Number(titulo407.valor_pago), 6256.23);
+    assert.equal(Number(titulo407.juros), 90.63);
+    assert.equal(Number(titulo407.multa), 120.89);
+    assert.equal(
+      (
+        await db.query(
+          "select detalhe from auditoria where registro_id=$1 and acao='arredondamento_liquidacao_394'",
+          [bc.id],
+        )
+      ).rows[0].detalhe.ajuste_acrescimo,
+      0.04,
+    );
     await assert.rejects(
       db.query("select sicredi_auto_finalizar_247($1,$2,'liquidado',$3)", [
         rc.lease,

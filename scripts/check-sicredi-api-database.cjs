@@ -153,6 +153,10 @@ select set_config('request.jwt.claim.role','service_role',false);`);
     );
     await db.exec(readSql("fase394_sicredi_arredondamento_liquidacao.sql"));
     await db.exec(readSql("fase394_sicredi_arredondamento_liquidacao.sql"));
+    const ajuste407 =
+      readSql("fase407_conciliacao_centavos.sql").split("do $sicoob$")[0] + "commit;";
+    await db.exec(ajuste407);
+    await db.exec(ajuste407);
     await liquidar(b, paid);
     let cr = await row("contas_receber", "id", id(31));
     assert.equal(Number(cr.valor_pago), 107);
@@ -287,11 +291,11 @@ select set_config('request.jwt.claim.role','service_role',false);`);
       ).rows[0].n,
       1,
     );
-    // Sem encargos, diferença negativa, acima de um centavo e saldo alterado seguem bloqueados.
+    // Sem encargos, diferença negativa, a partir de um real e saldo alterado seguem bloqueados.
     for (const [n, delta, juros] of [
       [51, 0.01, 0],
       [52, -0.01, 5],
-      [53, 0.02, 5],
+      [53, 1, 5],
     ]) {
       const t = await title(n),
         bill = await prepare(t);

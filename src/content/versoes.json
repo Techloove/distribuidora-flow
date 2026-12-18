@@ -1,5 +1,14 @@
 [
   {
+    "versao": "1.85.4",
+    "data": "2026-12-18",
+    "titulo": "Conciliar diferenças positivas de centavos no Sicredi e Sicoob",
+    "motivo": "Evitar a conciliação manual quando o banco liquidou o boleto com alguns centavos a mais nos encargos.",
+    "novidades": [
+      "Após a fase 407, a API do Sicredi e o LIQUI do Sicoob aceitam diferenças positivas de R$ 0,01 a R$ 0,99 com encargos. O ajuste é registrado como acréscimo e auditado. A tarifa permanece separada."
+    ]
+  },
+  {
     "versao": "1.85.3",
     "data": "2026-12-18",
     "titulo": "Carregar os indicadores mensais do Dashboard por área",

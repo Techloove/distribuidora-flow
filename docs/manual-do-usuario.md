@@ -1,6 +1,6 @@
 # Manual do usuário — Caparaó System
 
-Versão 1.85.3 · 2026-12-18
+Versão 1.85.4 · 2026-12-18
 
 Este manual orienta o uso; não concede acesso aos módulos. Consulte a versão atual em Ajuda → Manual do usuário no sistema.
 
@@ -432,7 +432,7 @@ Entenda os cuidados com documentos bancários e fiscais.
 33. Enquanto a baixa estiver pendente de confirmação, a lista mostra Solicitado e, quando registrada, a data e hora da solicitação no fuso de Brasília. No Sicoob, usa a operação pendente; no Sicredi, o horário passa a ser registrado nas novas solicitações aceitas. Ao confirmar a baixa, o aviso pendente desaparece. A ausência de tarifa não torna pendente uma baixa já confirmada. Solicitações antigas sem horário confiável não recebem data presumida.
 34. Boletos baixados ou cancelados mostram uma data abaixo do status quando há tarifa de baixa/cancelamento identificada. No Sicoob, sem essa tarifa, pode ser usada a confirmação de baixa registrada no sistema. O aviso ao passar o cursor identifica a origem; a data da tarifa é uma referência. Sem fonte confiável, nenhuma data é presumida. Solicitações pendentes e a data genérica de atualização não são usadas.
 35. Em Contas a Receber, o mesmo visual aparece nos títulos abertos, vencidos ou parciais com boleto vinculado. Os indicadores compactos deixam de aparecer quando o título está pago ou cancelado. Para consultar depois, abra Opções → Histórico: após instalar a fase398, Cartório e Sustação ficam registrados com a data da tarifa, o banco, o nosso número e a descrição original, inclusive após pagamento ou baixa. A fase398 inclui referências já importadas e registra novas ocorrências automaticamente, sem duplicar em reconsultas nem gerar débitos ou recebimentos. O histórico persiste mesmo se a consulta posterior não trouxer mais a tarifa. O acesso segue as permissões de financeiro, loja, título e boletos. A leitura da lista usa lotes dos títulos filtrados; o histórico detalhado carrega somente quando aberto.
-36. Para investigar divergências no Sicredi, abra Opções e Conferir valores no banco. Essa consulta mostra os valores atuais recebidos do banco, o nominal, encargos, descontos e a diferença, sem baixar título nem alterar cobrança. Após instalar a fase394, a conciliação Sicredi aceita diferença positiva de exatamente R$ 0,01 quando há juros ou multa bancários. O centavo é lançado separadamente em Acréscimo, com auditoria; os valores bancários originais são preservados. Diferenças negativas, maiores, sem encargos ou com saldo do título alterado seguem para conferência. A instalação não baixa títulos: consulte novamente o boleto para processar o retorno atual. No Sicoob, após a fase395, a mesma política de um centavo positivo vale no processamento LIQUI com mora positiva. O Sicoob informa mora agregada: esse valor permanece como acréscimo, junto ao centavo, sem inventar divisão entre juros e multa. O retorno bancário original e a tarifa separada são preservados; o arredondamento é identificado na auditoria. Copiar diagnóstico reúne somente os campos de conferência. O histórico do pedido pode conter o título anterior cancelado e as parcelas atuais; a consulta bancária utiliza o nosso número do boleto e a baixa utiliza o identificador do título vinculado, não o número do pedido.
+36. Para investigar divergências no Sicredi, abra Opções e Conferir valores no banco. Essa consulta mostra os valores atuais recebidos do banco, o nominal, encargos, descontos e a diferença, sem baixar título nem alterar cobrança. Após instalar a fase 407, Sicredi API e Sicoob LIQUI usam o valor recebido informado pelo banco quando houver encargos e uma diferença positiva de R$ 0,01 a R$ 0,99. O ajuste fica em Acréscimo e na auditoria. O retorno original é preservado, inclusive a mora agregada do Sicoob. A tarifa continua separada. Diferenças negativas, de um real ou mais, sem encargos ou com saldo alterado exigem conferência. A instalação não movimenta títulos. Para um boleto Sicredi pendente, use Consultar boleto ou aguarde a próxima consulta automática. Copiar diagnóstico reúne somente os campos de conferência. O histórico do pedido pode conter o título anterior cancelado e as parcelas atuais; a consulta bancária utiliza o nosso número do boleto e a baixa utiliza o identificador do título vinculado, não o número do pedido.
 
 Cuidados:
 
@@ -640,6 +640,12 @@ Cuidados:
 ## Histórico de versões
 
 Notas preservadas desde a primeira versão numerada. Consulte as instruções atuais para operar o sistema.
+
+### v1.85.4 · 2026-12-18 · Conciliar diferenças positivas de centavos no Sicredi e Sicoob
+
+Motivo da atualização: Evitar a conciliação manual quando o banco liquidou o boleto com alguns centavos a mais nos encargos.
+
+- Após a fase 407, a API do Sicredi e o LIQUI do Sicoob aceitam diferenças positivas de R$ 0,01 a R$ 0,99 com encargos. O ajuste é registrado como acréscimo e auditado. A tarifa permanece separada.
 
 ### v1.85.3 · 2026-12-18 · Carregar os indicadores mensais do Dashboard por área
 
