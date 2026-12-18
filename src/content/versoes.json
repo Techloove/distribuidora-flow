@@ -1,5 +1,14 @@
 [
   {
+    "versao": "1.87.1",
+    "data": "2026-12-18",
+    "titulo": "Agilizar a Separação e a conferência de divergências",
+    "motivo": "Eliminar leituras repetidas na consulta de separação de pedidos.",
+    "novidades": [
+      "A fase 410 simplifica as consultas com e sem filtro de modalidade. A Central de Pendências solicita menos campos e a Separação cancela buscas abandonadas e reutiliza a lista por até 15 segundos."
+    ]
+  },
+  {
     "versao": "1.87.0",
     "data": "2026-12-18",
     "titulo": "Conferir baixas financeiras e acompanhar a saúde das cobranças",

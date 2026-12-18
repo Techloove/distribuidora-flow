@@ -70,11 +70,17 @@ function SeparacaoPage() {
     ],
     enabled: !!client && !cv.isLoading && !cv.error,
     refetchInterval: 30_000,
-    queryFn: async () =>
+    staleTime: 15_000,
+    queryFn: async ({ signal }) =>
       lerPaginas<Row>((inicio, fim) => {
         let consulta = client!.from("vw_separacao").select("*");
         if (centro) consulta = consulta.eq("centro_id", centro);
-        return consulta.order("numero").order("pedido_id").order("item_id").range(inicio, fim);
+        return consulta
+          .order("numero")
+          .order("pedido_id")
+          .order("item_id")
+          .range(inicio, fim)
+          .abortSignal(signal);
       }),
   });
 

@@ -331,7 +331,10 @@ export function usePendencias() {
           }
           let q = client!
             .from(k.id === "vencido" ? "vw_contas_receber_efetivas_299" : k.table)
-            .select("*", { count: "exact" })
+            .select(
+              k.id === "divergencia" ? "pedido_id,item_id,numero,centro_id,divergencia_obs" : "*",
+              { count: "exact" },
+            )
             .limit(40);
           if (centro && !["cadastro", "extrato", "agenda", "cobranca"].includes(k.id))
             q = q.eq("centro_id", centro);
