@@ -1,6 +1,6 @@
 # Manual do usuário — Caparaó System
 
-Versão 1.85.5 · 2026-12-18
+Versão 1.85.6 · 2026-12-18
 
 Este manual orienta o uso; não concede acesso aos módulos. Consulte a versão atual em Ajuda → Manual do usuário no sistema.
 
@@ -47,7 +47,7 @@ Cuidados:
 
 Abra no mês atual e consulte períodos anteriores sem misturar os indicadores.
 
-1. Com a fase 406, cada área do Dashboard carrega separadamente. Se uma consulta falhar, confira a área e o código do aviso e clique em Atualizar painel. Um traço indica valor indisponível. O Dashboard abre sempre no mês atual de São Paulo. O mês consultado aparece acima dos cartões. Use Mês anterior, Mês seguinte, o seletor de mês ou Mês atual para navegar. Meses futuros ficam bloqueados.
+1. O Dashboard reaproveita os dados recentes por até um minuto. Ao trocar de mês, cadastros e estoque continuam mostrando a situação atual. Use Atualizar painel para renovar todos os indicadores ou Tentar novamente para repetir apenas as consultas com falha. A fase 408 agiliza Comissões e mantém o mês de aprovação. Um traço indica valor indisponível. O Dashboard abre sempre no mês atual de São Paulo. O mês consultado aparece acima dos cartões. Use Mês anterior, Mês seguinte, o seletor de mês ou Mês atual para navegar. Meses futuros ficam bloqueados.
 2. Vendas aprovadas considera a data comercial do pedido no mês selecionado. Em digitação/análise mostra somente pedidos desse período; orçamentos não entram. As comissões pendentes usam o mês da aprovação, conforme a regra de competência.
 3. A receber e A pagar mostram o saldo pendente atual dos títulos com vencimento no mês consultado. O destaque vencido também pertence a esse mês. A consulta de um mês passado não reconstitui o saldo bancário ou a situação de pagamentos naquela época.
 4. O ranking de rotas, representantes e produtos usa o início e o fim do mês selecionado. Loja e modalidade continuam limitando os indicadores. No painel do representante, o cartão mensal acompanha o seletor; o total e a tabela anual continuam identificados pelo ano.
@@ -640,6 +640,12 @@ Cuidados:
 ## Histórico de versões
 
 Notas preservadas desde a primeira versão numerada. Consulte as instruções atuais para operar o sistema.
+
+### v1.85.6 · 2026-12-18 · Agilizar o Dashboard e a consulta de comissões pendentes
+
+Motivo da atualização: Reduzir a espera ao trocar de mês e evitar consultas repetidas à data de aprovação de cada pedido.
+
+- O painel reutiliza resultados por até um minuto e permite repetir apenas as consultas com falha. A fase 408 otimiza as comissões pendentes por ciclo de aprovação.
 
 ### v1.85.5 · 2026-12-18 · Agilizar a troca de cartões e a listagem dos boletos
 

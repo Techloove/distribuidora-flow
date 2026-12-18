@@ -1,5 +1,14 @@
 [
   {
+    "versao": "1.85.6",
+    "data": "2026-12-18",
+    "titulo": "Agilizar o Dashboard e a consulta de comissões pendentes",
+    "motivo": "Reduzir a espera ao trocar de mês e evitar consultas repetidas à data de aprovação de cada pedido.",
+    "novidades": [
+      "O painel reutiliza resultados por até um minuto e permite repetir apenas as consultas com falha. A fase 408 otimiza as comissões pendentes por ciclo de aprovação."
+    ]
+  },
+  {
     "versao": "1.85.5",
     "data": "2026-12-18",
     "titulo": "Agilizar a troca de cartões e a listagem dos boletos",

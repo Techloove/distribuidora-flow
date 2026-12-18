@@ -10,3 +10,8 @@ export function moverMesDashboard(mes: string, deslocamento: number) {
 export function rotuloMesDashboard(mes: string) {
   return mesBr(mes);
 }
+
+export function cacheBlocoDashboard(escopo: readonly unknown[], bloco: string, mes: string) {
+  const periodo = bloco === "cadastros" || bloco === "estoque" ? "atual" : mes;
+  return { queryKey: [...escopo, "406", bloco, periodo], staleTime: 60_000 };
+}

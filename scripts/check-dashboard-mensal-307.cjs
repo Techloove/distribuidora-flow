@@ -78,6 +78,9 @@ const fs = require("node:fs"),
     const blocos = fs.readFileSync("db/fase406_dashboard_blocos.sql", "utf8");
     await db.exec(blocos);
     await db.exec(blocos);
+    const ajuste = fs.readFileSync("db/fase408_dashboard_comissoes.sql", "utf8");
+    await db.exec(ajuste);
+    await db.exec(ajuste);
     async function conferir(sufixo, esperado) {
       const resumo = {};
       for (const bloco of ["vendas", "receber", "pagar", "comissoes", "cadastros", "estoque"])
@@ -131,6 +134,21 @@ const fs = require("node:fs"),
       "Todas as lojas respeita somente centros autorizados",
     );
     const out = await scalar("select dashboard_resumo_mes_307($1,$2)", [id(10), "2026-10-01"]);
+    await conferirOutubro();
+    async function conferirOutubro() {
+      const consulta = "select dashboard_bloco_406($1,$2,'comissoes')";
+      assert.equal((await scalar(consulta, [id(10), "2026-10-01"])).comissoes, out.comissoes);
+      await assert.rejects(() => scalar(consulta, [id(11), "2026-11-01"]), /Centro nao autorizado/);
+      await db.exec("begin");
+      await db.query(
+        "update pedido_comissao_aprovacoes_305 set aprovada_em='2026-11-01T02:59:59Z' where pedido_id=$1",
+        [id(30)],
+      );
+      assert.equal((await scalar(consulta, [null, "2026-10-01"])).comissoes, 5);
+      await db.query("delete from pedido_comissao_aprovacoes_305 where pedido_id=$1", [id(30)]);
+      assert.equal((await scalar(consulta, [null, "2026-10-01"])).comissoes, 5);
+      await db.exec("rollback");
+    }
     assert.equal(Number(out.vendasConfirmadas), 100);
     assert.equal(Number(out.receber), 10);
     assert.equal(Number(out.comissoes), 0);

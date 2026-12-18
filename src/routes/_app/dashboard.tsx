@@ -2,7 +2,12 @@ import { estoqueMinimoExibido } from "@/lib/formatacao";
 import { Input } from "@/components/ui/input";
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { mesDashboardAtual, moverMesDashboard, rotuloMesDashboard } from "@/lib/periodo-dashboard";
+import {
+  cacheBlocoDashboard,
+  mesDashboardAtual,
+  moverMesDashboard,
+  rotuloMesDashboard,
+} from "@/lib/periodo-dashboard";
 import { Button } from "@/components/ui/button";
 import { getModalidade } from "@/lib/modalidade-store";
 import { CentralPendencias } from "@/components/central-pendencias";
@@ -80,21 +85,25 @@ function Dashboard() {
     comissoes: number;
     alertas: Row[];
   };
-  const chave = ["dashboard", user?.id, centro, mes, getModalidade()];
+  const chave = ["dashboard", user?.id, centro, getModalidade(), roles.slice().sort()];
   const habilitado = !!client && !!user && !centrosLoading && !centroError;
   const parametros = { _centro_id: centro || null, _mes: mes + "-01" };
   const areas = [
-    ["vendas", "Vendas"],
-    ["receber", "Contas a receber"],
-    ["pagar", "Contas a pagar"],
-    ["comissoes", "Comissões"],
-    ["cadastros", "Cadastros"],
-    ["estoque", "Estoque"],
+    ["vendas", "Vendas", perfil !== "representante" && acesso.pode("/pedidos")],
+    ["receber", "Contas a receber", perfil !== "representante" && acesso.pode("/receber")],
+    ["pagar", "Contas a pagar", perfil !== "representante" && acesso.pode("/pagar")],
+    ["comissoes", "Comissões", acesso.pode("/comissoes")],
+    [
+      "cadastros",
+      "Cadastros",
+      perfil !== "representante" && (acesso.pode("/pessoas") || acesso.pode("/produtos")),
+    ],
+    ["estoque", "Estoque", acesso.pode("/estoque")],
   ] as const;
   const blocos = useQueries({
-    queries: areas.map(([bloco]) => ({
-      queryKey: [...chave, "406", bloco],
-      enabled: habilitado,
+    queries: areas.map(([bloco, , visivel]) => ({
+      ...cacheBlocoDashboard(chave, bloco, mes),
+      enabled: habilitado && visivel,
       retry: (tentativa: number, erro: Error) =>
         tentativa < 1 && ["57014", "REDE"].includes(erro.message),
       queryFn: async ({ signal }: { signal: AbortSignal }) => {
@@ -107,9 +116,9 @@ function Dashboard() {
     })),
   });
   // Mantém a consulta anterior disponível durante a instalação da fase 406.
-  const legado = blocos.some((b) => b.error?.message === "PGRST202");
+  const legado = blocos.some((b, i) => areas[i]?.[2] && b.error?.message === "PGRST202");
   const anterior = useQuery({
-    queryKey: [...chave, "307"],
+    queryKey: [...chave, "307", mes],
     enabled: habilitado && legado,
     retry: 1,
     queryFn: async () => {
@@ -125,7 +134,9 @@ function Dashboard() {
     ? anterior.error
       ? ["Resumo mensal (" + anterior.error.message + "). Confira a instalação da fase 406"]
       : []
-    : blocos.flatMap((b, i) => (b.error ? [areas[i]![1] + " (" + b.error.message + ")"] : []));
+    : blocos.flatMap((b, i) =>
+        areas[i]?.[2] && b.error ? [areas[i]![1] + " (" + b.error.message + ")"] : [],
+      );
   const atualizando = anterior.isFetching || blocos.some((b) => b.isFetching);
   return (
     <ErpLayout
@@ -228,8 +239,22 @@ function Dashboard() {
           {centroError
             ? "Não foi possível consultar as lojas permitidas."
             : "Falha ao atualizar " + falhas.join(", ") + "."}{" "}
-          {falhas.some((f) => f.includes("57014")) && "O banco excedeu o tempo de consulta."} Clique
-          em Atualizar painel.
+          {falhas.some((f) => f.includes("57014")) && "O banco excedeu o tempo de consulta."}{" "}
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={atualizando}
+            onClick={() => {
+              if (centroError) void qc.invalidateQueries({ queryKey: ["centros", "permitidos"] });
+              else if (legado) void anterior.refetch();
+              else
+                blocos.forEach((b, i) => {
+                  if (areas[i]?.[2] && b.isError) void b.refetch();
+                });
+            }}
+          >
+            Tentar novamente
+          </Button>
         </div>
       )}
       {perfil === "representante" && <PainelRepresentante mesSelecionado={mes} />}
@@ -386,12 +411,13 @@ const ETAPAS: { campo: string; label: string; to: string }[] = [
 
 /** Ranking do mês calculado no PostgreSQL para evitar limite REST e somas no cliente. */
 function RankingRotas({ mes }: { mes: string }) {
-  const { client } = useSupabase();
+  const { client, user } = useSupabase();
   const { centro } = useCentroValido();
 
   const ranking = useQuery({
-    queryKey: [...["dashboard_rankings_mes_307", centro, mes], getModalidade()],
-    enabled: !!client,
+    queryKey: ["dashboard_rankings_mes_307", user?.id, centro, mes, getModalidade()],
+    staleTime: 60_000,
+    enabled: !!client && !!user,
     queryFn: async () => {
       const { data, error } = await client!.rpc("dashboard_rankings_mes_307", {
         _centro_id: centro || null,
@@ -457,10 +483,11 @@ function RankingRotas({ mes }: { mes: string }) {
 /** Painel do fluxo operacional: pedido → separação → faturamento → carga → entrega. */
 function FluxoOperacional() {
   const acesso = useAcesso();
-  const { client } = useSupabase();
+  const { client, user } = useSupabase();
   const fluxo = useQuery({
-    queryKey: [...["vw_fluxo_operacional"], getModalidade()],
-    enabled: !!client,
+    queryKey: ["vw_fluxo_operacional", user?.id, getModalidade()],
+    staleTime: 60_000,
+    enabled: !!client && !!user,
     queryFn: async () => {
       const { data, error } = await client!.from("vw_fluxo_operacional").select("*").maybeSingle();
       if (error) throw new Error(error.message);
