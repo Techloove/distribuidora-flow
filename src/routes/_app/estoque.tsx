@@ -1,3 +1,5 @@
+import { indexarPrimeiro } from "@/lib/indices-listas";
+import { useListaPaginada } from "@/components/ui/lista-paginada";
 import { estoqueMinimoExibido } from "@/lib/formatacao";
 import { SeletorProdutoEstoque } from "@/components/seletor-produto-estoque";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -47,7 +49,7 @@ export const Route = createFileRoute("/_app/estoque")({
 type Row = Record<string, unknown>;
 
 function EstoquePage() {
-  const { client, roles } = useSupabase();
+  const { client, roles, user } = useSupabase();
   const {
     centro,
     lista: lojas,
@@ -72,7 +74,8 @@ function EstoquePage() {
     roles.includes("expedicao");
 
   const produtos = useQuery({
-    queryKey: ["produtos", "estoque"],
+    queryKey: ["produtos", "estoque", user?.id],
+    staleTime: 60_000,
     enabled: !!client,
     queryFn: async () => {
       return await lerPaginas<Row>((inicio, fim) =>
@@ -140,7 +143,7 @@ function EstoquePage() {
     queryFn: async () => {
       let q = client!
         .from("estoque_movimentos")
-        .select("*")
+        .select("id,created_at,produto_id,tipo,quantidade,origem")
         .order("created_at", { ascending: false })
         .limit(80);
       if (centro) q = q.eq("centro_id", centro);
@@ -207,9 +210,13 @@ function EstoquePage() {
   );
   const saldoProduto = useCallback((id: unknown) => mapaSaldos.get(String(id)) ?? 0, [mapaSaldos]);
 
-  const produtoName = useCallback(
-    (id: unknown) => String(produtos.data?.find((p) => p["id"] === id)?.["descricao"] ?? "—"),
+  const produtosPorId = useMemo(
+    () => indexarPrimeiro(produtos.data ?? [], (p) => p["id"]),
     [produtos.data],
+  );
+  const produtoName = useCallback(
+    (id: unknown) => String(produtosPorId.get(id)?.["descricao"] ?? "—"),
+    [produtosPorId],
   );
 
   const produtosFiltrados = useMemo(() => {
@@ -245,13 +252,14 @@ function EstoquePage() {
       list = list.filter(
         (m) =>
           produtoName(m["produto_id"]).toLowerCase().includes(termo) ||
-          String(produtos.data?.find((p) => p["id"] === m["produto_id"])?.["codigo"] ?? "")
+          String(produtosPorId.get(m["produto_id"])?.["codigo"] ?? "")
             .toLowerCase()
             .includes(termo),
       );
     }
     return list;
-  }, [movimentos.data, filtros, produtoName, produtos.data]);
+  }, [movimentos.data, filtros, produtoName, produtosPorId]);
+  const pagina = useListaPaginada(produtosFiltrados, [centro, filtros]);
 
   return (
     <ErpLayout
@@ -515,6 +523,7 @@ function EstoquePage() {
                 períodos em Lojas → Regras da loja. Produtos sem vendas no período têm mínimo zero.
               </p>
               <div className="rounded-lg border border-border bg-card">
+                {pagina.controles}
                 {produtos.isLoading ||
                 disponibilidade.isLoading ||
                 minimos.isLoading ||
@@ -551,7 +560,7 @@ function EstoquePage() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {produtosFiltrados.map((p) => {
+                      {pagina.itens.map((p) => {
                         const saldo = saldoProduto(p["id"]);
                         const baixo = saldo <= Number(p["estoque_minimo"] ?? 0);
                         return (

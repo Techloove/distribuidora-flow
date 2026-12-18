@@ -1,6 +1,7 @@
+import { indexarPrimeiro } from "@/lib/indices-listas";
 import { SeletorProdutoEstoque } from "@/components/seletor-produto-estoque";
 import { useQuery } from "@tanstack/react-query";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useSupabase } from "@/lib/supabase-provider";
 import { usePermissoesRotinas } from "@/lib/permissoes-rotinas";
 import { useRotinaRpc } from "@/lib/use-rotina-rpc";
@@ -109,7 +110,8 @@ export function DepositosInventario({
       return { rows: (data ?? []) as Registro[], count };
     },
   });
-  const label = (id: unknown) => String(produtos.find((p) => p["id"] === id)?.["descricao"] ?? id);
+  const porId = useMemo(() => indexarPrimeiro(produtos, (p) => p["id"]), [produtos]);
+  const label = (id: unknown) => String(porId.get(id)?.["descricao"] ?? id);
   return (
     <section className="space-y-4 rounded border p-4">
       <h2 className="font-semibold">Depósito da loja</h2>

@@ -34,22 +34,21 @@ export function mesBr(value: unknown): string {
   return `${match[2]!.padStart(2, "0")}/${match[1]}`;
 }
 
+const horarioBR = new Intl.DateTimeFormat("pt-BR", {
+  timeZone: "America/Sao_Paulo",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+});
 /** Eventos com horário usam calendário brasileiro e o fuso da operação. */
 export function dataHoraBr(value: unknown): string {
   const texto = String(value ?? "").trim();
   if (!/[T ]\d{2}:\d{2}/.test(texto)) return dataBr(texto);
   const data = new Date(texto);
-  return Number.isFinite(data.getTime())
-    ? data.toLocaleString("pt-BR", {
-        timeZone: "America/Sao_Paulo",
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-      })
-    : "—";
+  return Number.isFinite(data.getTime()) ? horarioBR.format(data) : "—";
 }
 
 /** Pontuação de CPF/CNPJ apenas na apresentação, preservando zeros iniciais. */

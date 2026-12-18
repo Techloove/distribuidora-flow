@@ -1,3 +1,5 @@
+import { lerPaginas } from "@/lib/paginacao";
+import { useListaPaginada } from "@/components/ui/lista-paginada";
 import { mesBr as mesPadrao, dataBr as dataPadrao } from "@/lib/formatacao";
 import { getModalidade } from "@/lib/modalidade-store";
 import { ReferenciaRegistro } from "@/components/referencia-registro";
@@ -72,7 +74,7 @@ const hoje = new Date();
 const inicioAno = new Date(hoje.getFullYear(), 0, 1).toISOString().slice(0, 10);
 
 function GestaoComissoesPage() {
-  const { client, roles } = useSupabase();
+  const { client, roles, user } = useSupabase();
   const { centro } = useCentro();
   const queryClient = useQueryClient();
   const canFinance =
@@ -96,7 +98,7 @@ function GestaoComissoesPage() {
   }, [centro]);
 
   const opcoes = useQuery({
-    queryKey: [...["gestao-comissoes", "opcoes"], getModalidade()],
+    queryKey: [...["gestao-comissoes", "opcoes", user?.id], getModalidade()],
     enabled: !!client,
     queryFn: async () => {
       const [representantes, centros, categorias, contas, formas] = await Promise.all([
@@ -120,19 +122,40 @@ function GestaoComissoesPage() {
   });
 
   const comissoes = useQuery({
-    queryKey: [...["vw_comissoes_detalhe", filtros, centroFiltro], getModalidade()],
+    queryKey: [
+      ...[
+        "vw_comissoes_detalhe",
+        user?.id,
+        centroFiltro,
+        filtros["de"],
+        filtros["ate"],
+        filtros["mes"],
+        filtros["representante"],
+        filtros["status"],
+      ],
+      getModalidade(),
+    ],
     enabled: !!client,
-    queryFn: async () => {
-      let q = client!.from("vw_comissoes_detalhe").select("*");
-      if (filtros["de"]) q = q.gte("data_competencia", filtros["de"]);
-      if (filtros["ate"]) q = q.lte("data_competencia", filtros["ate"]);
-      if (filtros["mes"]) q = q.eq("mes", filtros["mes"]);
-      if (filtros["representante"]) q = q.eq("representante_id", filtros["representante"]);
-      if (filtros["status"]) q = q.eq("status", filtros["status"]);
-      if (centroFiltro) q = q.eq("centro_id", centroFiltro);
-      const { data, error } = await q.order("data_competencia", { ascending: false }).limit(5000);
-      if (error) throw new Error(error.message);
-      return (data ?? []) as Row[];
+    queryFn: async ({ signal }) => {
+      return lerPaginas<Row>(
+        (inicio, fim) => {
+          let q = client!.from("vw_comissoes_detalhe").select("*");
+          if (filtros["de"]) q = q.gte("data_competencia", filtros["de"]);
+          if (filtros["ate"]) q = q.lte("data_competencia", filtros["ate"]);
+          if (filtros["mes"]) q = q.eq("mes", filtros["mes"]);
+          if (filtros["representante"]) q = q.eq("representante_id", filtros["representante"]);
+          if (filtros["status"]) q = q.eq("status", filtros["status"]);
+          if (centroFiltro) q = q.eq("centro_id", centroFiltro);
+          return q
+            .order("data_competencia", { ascending: false })
+            .order("comissao_id")
+            .range(inicio, fim)
+            .abortSignal(signal);
+        },
+        500,
+        Number.MAX_SAFE_INTEGER,
+        100,
+      );
     },
   });
 
@@ -265,6 +288,7 @@ function GestaoComissoesPage() {
     return lista;
   }, [comissoes.data, filtros]);
 
+  const pagina = useListaPaginada(linhas, [filtros, centroFiltro, getModalidade()]);
   const totais = useMemo(() => {
     const por = (st: string) =>
       linhas.filter((r) => String(r["status"]) === st).reduce((s, r) => s + num(r["valor"]), 0);
@@ -423,6 +447,7 @@ function GestaoComissoesPage() {
               </div>
             </div>
 
+            {pagina.controles}
             <div className="print-area rounded-lg border border-border bg-card">
               {comissoes.isLoading ? (
                 <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
@@ -457,7 +482,7 @@ function GestaoComissoesPage() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {linhas.map((r) => {
+                      {pagina.itens.map((r) => {
                         const id = String(r["comissao_id"]);
                         const elegivel = ["prevista", "liberada"].includes(String(r["status"]));
                         return (

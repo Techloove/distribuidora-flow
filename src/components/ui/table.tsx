@@ -12,30 +12,62 @@ const Table = React.forwardRef<
   React.useEffect(() => {
     const el = table.current;
     if (!el) return;
-    const annotate = () => {
+    const generated = new WeakMap<HTMLTableCellElement, string>();
+    const readHeaders = () => {
       const headers = Array.from(el.tHead?.rows[el.tHead.rows.length - 1]?.cells ?? []);
-      if (headers.some((h) => h.colSpan > 1 || h.rowSpan > 1)) return;
-      for (const section of Array.from(el.tBodies))
-        for (const row of Array.from(section.rows)) {
-          if (Array.from(row.cells).some((c) => c.colSpan > 1)) continue;
-          Array.from(row.cells).forEach((cell, index) => {
-            const label = headers[index]?.textContent?.replace(/\s+/g, " ").trim() ?? "";
-            if (!cell.hasAttribute("data-label") && label) cell.setAttribute("data-label", label);
-            const number =
-              /valor|preço|preco|quantidade|estoque|peso|%|comprado|comissão|limite|^custo/i.test(
-                label,
-              );
-            const name =
-              !number &&
-              /cliente|fornecedor|produto|descri|razão|fantasia|marca|categoria|grupo|representante|rota|nome|endereço|observa|histórico|responsável|referência/i.test(
-                label,
-              );
-            cell.setAttribute("data-column-kind", name ? "name" : "value");
-          });
-        }
+      if (headers.some((h) => h.colSpan > 1 || h.rowSpan > 1)) return null;
+      return headers.map((h) => {
+        const label = h.textContent?.replace(/\s+/g, " ").trim() ?? "";
+        const number =
+          /valor|preço|preco|quantidade|estoque|peso|%|comprado|comissão|limite|^custo/i.test(
+            label,
+          );
+        const name =
+          !number &&
+          /cliente|fornecedor|produto|descri|razão|fantasia|marca|categoria|grupo|representante|rota|nome|endereço|observa|histórico|responsável|referência/i.test(
+            label,
+          );
+        return { label, kind: name ? "name" : "value" };
+      });
     };
-    annotate();
-    const observer = new MutationObserver(annotate);
+    let columns = readHeaders();
+    function annotate(row: HTMLTableRowElement) {
+      if (!columns || row.closest("table") !== el) return;
+      const cells = Array.from(row.cells);
+      if (cells.some((c) => c.colSpan > 1)) return;
+      cells.forEach((cell, i) => {
+        const column = columns?.[i];
+        const label = column?.label ?? "";
+        const current = cell.getAttribute("data-label");
+        if (current === null || current === generated.get(cell)) {
+          if (label && current !== label) cell.setAttribute("data-label", label);
+          if (!label && current !== null) cell.removeAttribute("data-label");
+          generated.set(cell, label);
+        }
+        const kind = column?.kind ?? "value";
+        if (cell.dataset["columnKind"] !== kind) cell.dataset["columnKind"] = kind;
+      });
+    }
+    const all = () => {
+      for (const section of Array.from(el.tBodies)) Array.from(section.rows).forEach(annotate);
+    };
+    all();
+    // Alterar o conteúdo de uma célula não muda o cabeçalho nem a estrutura das demais.
+    const observer = new MutationObserver((records) => {
+      const rows = new Set<HTMLTableRowElement>();
+      for (const { target, addedNodes } of records) {
+        if (target === el || el.tHead?.contains(target)) {
+          columns = readHeaders();
+          all();
+          return;
+        }
+        if (target instanceof HTMLTableRowElement) rows.add(target);
+        if (target instanceof HTMLTableSectionElement)
+          for (const node of Array.from(addedNodes))
+            if (node instanceof HTMLTableRowElement) rows.add(node);
+      }
+      rows.forEach(annotate);
+    });
     observer.observe(el, { childList: true, subtree: true, characterData: true });
     return () => observer.disconnect();
   }, []);

@@ -1,3 +1,5 @@
+import { useListaPaginada } from "@/components/ui/lista-paginada";
+import { lerPaginas } from "@/lib/paginacao";
 import { getModalidade } from "@/lib/modalidade-store";
 import { ReferenciaRegistro } from "@/components/referencia-registro";
 import { useQuery } from "@tanstack/react-query";
@@ -56,7 +58,7 @@ const chaves: Record<Agrupamento, { id: string; nome: string; label: string }> =
 };
 
 function RelatoriosFinanceirosPage() {
-  const { client } = useSupabase();
+  const { client, user, roles } = useSupabase();
   const { centro } = useCentro();
   const perm = usePermissoesFin();
   const [agrupar, setAgrupar] = useState<Agrupamento>("produto");
@@ -65,15 +67,33 @@ function RelatoriosFinanceirosPage() {
   const [ordem, setOrdem] = useState("lucro");
 
   const itens = useQuery({
-    queryKey: [...["vw_rentabilidade_item", centro], getModalidade()],
-    enabled: !!client,
-    queryFn: async () => {
-      let q = client!.from("vw_rentabilidade_item").select("*").limit(5000);
-      if (centro) q = q.eq("centro_id", centro);
-      const { data, error } = await q;
-      if (error) throw new Error(error.message);
-      return (data ?? []) as Row[];
-    },
+    queryKey: [
+      "vw_rentabilidade_item",
+      user?.id,
+      roles.join(","),
+      centro,
+      getModalidade(),
+      de,
+      ate,
+    ],
+    enabled: !!client && !!user && perm.pode("financeiro_ver"),
+    queryFn: ({ signal }) =>
+      lerPaginas<Row>(
+        (inicio, fim) => {
+          let q = client!
+            .from("vw_rentabilidade_item")
+            .select(
+              "pedido_id,pedido_numero,data_pedido,produto_id,produto,cliente_id,cliente,representante_id,representante,rota_id,rota,quantidade,receita,custo_total,desconto,comissao,lucro_bruto",
+            );
+          if (centro) q = q.eq("centro_id", centro);
+          if (de) q = q.gte("data_pedido", de);
+          if (ate) q = q.lte("data_pedido", ate);
+          return q.order("item_id").range(inicio, fim).abortSignal(signal);
+        },
+        500,
+        Number.MAX_SAFE_INTEGER,
+        100,
+      ),
   });
 
   const linhas = useMemo(() => {
@@ -146,6 +166,7 @@ function RelatoriosFinanceirosPage() {
     { receita: 0, custo: 0, lucro: 0, comissao: 0 },
   );
 
+  const pagina = useListaPaginada(linhas, [centro, getModalidade(), agrupar, de, ate, ordem]);
   if (!perm.carregando && !perm.pode("financeiro_ver")) {
     return (
       <ErpLayout title="Relatórios financeiros" description="Acesso restrito.">
@@ -237,6 +258,7 @@ function RelatoriosFinanceirosPage() {
           <FilterText label="Até" type="date" value={ate} onChange={setAte} />
         </FilterBar>
 
+        {pagina.controles}
         <div className="print-area rounded-lg border border-border bg-card">
           {itens.isLoading ? (
             <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
@@ -264,7 +286,7 @@ function RelatoriosFinanceirosPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {linhas.slice(0, 200).map((l) => (
+                {pagina.itens.map((l) => (
                   <TableRow key={l.chave}>
                     <TableCell data-label={chaves[agrupar].label}>
                       {agrupar === "cliente" || agrupar === "pedido" ? (

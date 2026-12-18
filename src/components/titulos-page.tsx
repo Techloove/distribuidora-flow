@@ -1,3 +1,4 @@
+import { useListaPaginada } from "@/components/ui/lista-paginada";
 import { IndicadoresCartorio } from "@/components/indicadores-cartorio";
 import { tarifasCartorioTitulos } from "@/lib/tarifas-cartorio-titulos";
 import { apresentacaoBoleto } from "@/lib/boleto-apresentacao";
@@ -145,7 +146,12 @@ export function TitulosPage({
   });
 
   const partners = useQuery({
-    queryKey: [...[config.partnerTable, "options"], getModalidade()],
+    queryKey: [
+      ...[config.partnerTable, "options"],
+      session?.user.id,
+      roles.join(","),
+      getModalidade(),
+    ],
     enabled: !!client,
     queryFn: () =>
       lerPaginas<Row>((inicio, fim) =>
@@ -159,7 +165,12 @@ export function TitulosPage({
   });
 
   const contas = useQuery({
-    queryKey: [...["contas_financeiras", "titulos"], getModalidade()],
+    queryKey: [
+      ...["contas_financeiras", "titulos"],
+      session?.user.id,
+      roles.join(","),
+      getModalidade(),
+    ],
     enabled: !!client,
     queryFn: async () => {
       const { data: rows, error } = await client!
@@ -173,7 +184,12 @@ export function TitulosPage({
   });
 
   const formas = useQuery({
-    queryKey: [...["formas_pagamento", "titulos"], getModalidade()],
+    queryKey: [
+      ...["formas_pagamento", "titulos"],
+      session?.user.id,
+      roles.join(","),
+      getModalidade(),
+    ],
     enabled: !!client,
     queryFn: async () => {
       const { data: rows, error } = await client!
@@ -186,7 +202,7 @@ export function TitulosPage({
   });
 
   const centros = useQuery({
-    queryKey: [...["centros", "titulos"], getModalidade()],
+    queryKey: [...["centros", "titulos"], session?.user.id, roles.join(","), getModalidade()],
     enabled: !!client,
     queryFn: async () => {
       const { data: rows, error } = await client!.from("centros").select("id, nome").order("nome");
@@ -196,11 +212,19 @@ export function TitulosPage({
   });
 
   const boletos = useQuery({
-    queryKey: [...["boletos", "por-conta"], getModalidade()],
+    queryKey: [...["boletos", "por-conta"], session?.user.id, roles.join(","), getModalidade()],
     enabled: !!client && isReceber,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       return lerPaginas<Row>((inicio, fim) =>
-        client!.from("boletos").select("*").order("created_at").order("id").range(inicio, fim),
+        client!
+          .from("boletos")
+          .select(
+            "id,conta_receber_id,status,nosso_numero,banco,canal,vencimento,vencimento_solicitacao_id,vencimento_solicitado,condicoes_pendente_292,data_emissao,data_liquidacao,situacao:retorno->situacao,situacaoBoleto:retorno->situacaoBoleto",
+          )
+          .order("created_at")
+          .order("id")
+          .range(inicio, fim)
+          .abortSignal(signal),
       );
     },
   });
@@ -324,6 +348,14 @@ export function TitulosPage({
     centroGlobal,
   ]);
 
+  const pagina = useListaPaginada(rows, [
+    config.table,
+    centroGlobal,
+    getModalidade(),
+    status,
+    filtros,
+    referencia,
+  ]);
   const boletosParaCartorio = useMemo(
     () =>
       rows
@@ -365,15 +397,18 @@ export function TitulosPage({
   });
   const cartorioDoTitulo = (r: Row) => {
     const b = boletoPorConta.get(String(r["id"]));
-    return apresentacaoBoleto(b ?? {}, {
-      sicredi: custasCartorio.data?.sicredi.get(String(b?.["id"]))?.itens ?? [],
-      sicoob: custasCartorio.data?.sicoob.get(String(b?.["id"])) ?? [],
-    });
+    return apresentacaoBoleto(
+      b ? { ...b, retorno: { situacao: b["situacao"], situacaoBoleto: b["situacaoBoleto"] } } : {},
+      {
+        sicredi: custasCartorio.data?.sicredi.get(String(b?.["id"]))?.itens ?? [],
+        sicoob: custasCartorio.data?.sicoob.get(String(b?.["id"])) ?? [],
+      },
+    );
   };
 
-  const totalFiltrado = rows.reduce(
-    (s, r) => s + (r["venda_aprovada"] === false ? 0 : saldoTitulo(r)),
-    0,
+  const totalFiltrado = useMemo(
+    () => rows.reduce((s, r) => s + (r["venda_aprovada"] === false ? 0 : saldoTitulo(r)), 0),
+    [rows],
   );
 
   const totals = useMemo(
@@ -664,6 +699,7 @@ export function TitulosPage({
         </p>
       )}
 
+      {pagina.controles}
       <div className="print-area rounded-lg border border-border bg-card">
         {titulos.isLoading || lojasCarregando ? (
           <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
@@ -712,7 +748,7 @@ export function TitulosPage({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.map((r) => (
+              {pagina.itens.map((r) => (
                 <TableRow key={String(r["id"])}>
                   <TableCell data-label="Selecionar" className="no-print">
                     <input

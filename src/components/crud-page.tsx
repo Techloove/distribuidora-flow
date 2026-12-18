@@ -1,3 +1,4 @@
+import { useListaPaginada } from "@/components/ui/lista-paginada";
 import { usePermissoesRotinas } from "@/lib/permissoes-rotinas";
 import { tabelaLeituraCadastro } from "@/lib/produtos-acesso";
 import { dataBr as dataPadrao } from "@/lib/formatacao";
@@ -104,9 +105,10 @@ export type CrudField = {
 
 /** Sugestões textuais vindas de um cadastro padrão. */
 function LookupList({ id, table }: { id: string; table: string }) {
-  const { client } = useSupabase();
+  const { client, user } = useSupabase();
   const query = useQuery({
-    queryKey: [...["lookup", table], getModalidade()],
+    queryKey: ["lookup", table, user?.id, getModalidade()],
+    staleTime: 60_000,
     enabled: !!client,
     queryFn: async () => {
       const { data, error } = await client!
@@ -136,6 +138,7 @@ function useRefOptions(field: CrudField) {
   return useQuery({
     queryKey: [...["ref", ref?.table, ref?.labelField, user?.id], getModalidade()],
     enabled: !!client && !!ref,
+    staleTime: 60_000,
     queryFn: async () => {
       const extras = ["clientes", "fornecedores", "pessoas"].includes(ref!.table)
         ? ["codigo", "nome_fantasia", "cnpj_cpf"]
@@ -159,11 +162,22 @@ function useRefOptions(field: CrudField) {
 }
 
 /** Nome legível de um registro relacionado, exibido na grade. */
+const referenciasPorLista = new WeakMap<Row[], Map<string, Row>>();
 function RefLabel({ field, value }: { field: CrudField; value: unknown }) {
   const options = useRefOptions(field);
   if (value === null || value === undefined || value === "")
     return <>{field.ref?.emptyLabel ?? "—"}</>;
-  const row = (options.data ?? []).find((r) => String(r["id"]) === String(value));
+  const lista = options.data;
+  let porId = lista && referenciasPorLista.get(lista);
+  if (lista && !porId) {
+    porId = new Map();
+    for (const r of lista) {
+      const id = String(r["id"]);
+      if (!porId.has(id)) porId.set(id, r);
+    }
+    referenciasPorLista.set(lista, porId);
+  }
+  const row = porId?.get(String(value));
   return <>{row ? String(row[field.ref!.labelField] ?? "—") : options.isLoading ? "…" : "—"}</>;
 }
 
@@ -357,7 +371,7 @@ export function CrudPage({
       getModalidade(),
     ],
     enabled: !!client && !escopoPermissoes.carregando,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (readAll)
         return lerPaginas<Row>((inicio, fim) =>
           client!
@@ -365,12 +379,14 @@ export function CrudPage({
             .select("*")
             .order(orderBy)
             .order("id")
-            .range(inicio, fim),
+            .range(inicio, fim)
+            .abortSignal(signal),
         );
       const { data, error } = await client!
         .from(tabelaLeituraCadastro(table))
         .select("*")
-        .order(orderBy);
+        .order(orderBy)
+        .abortSignal(signal);
       if (error) throw new Error(error.message);
       return (data ?? []) as Row[];
     },
@@ -677,18 +693,27 @@ export function CrudPage({
   const sortValue = active?.sortValue;
   const orderedRows = useMemo(() => {
     if (!sortValue) return rows;
-    return [...rows].sort((a, b) => {
-      const x = sortValue(a);
-      const y = sortValue(b);
-      if (x == null || y == null) return Number(x == null) - Number(y == null);
-      const diff =
-        typeof x === "number" && typeof y === "number"
-          ? x - y
-          : collator.compare(String(x), String(y));
-      return desc ? -diff : diff;
-    });
+    return rows
+      .map((row) => ({ row, valor: sortValue(row) }))
+      .sort(({ valor: x }, { valor: y }) => {
+        if (x == null || y == null) return Number(x == null) - Number(y == null);
+        const diff =
+          typeof x === "number" && typeof y === "number"
+            ? x - y
+            : collator.compare(String(x), String(y));
+        return desc ? -diff : diff;
+      })
+      .map(({ row }) => row);
   }, [rows, sortValue, desc]);
 
+  const pagina = useListaPaginada(orderedRows, [
+    table,
+    centro,
+    getModalidade(),
+    search,
+    filtros,
+    sort,
+  ]);
   function toggleColuna(name: string) {
     salvarColunas.mutate(
       colunasOcultas.includes(name)
@@ -896,6 +921,7 @@ export function CrudPage({
         </p>
       ) : null}
 
+      {pagina.controles}
       <div className="print-area rounded-lg border border-border bg-card">
         {query.isLoading ? (
           <div className="flex items-center justify-center gap-2 py-14 text-sm text-muted-foreground">
@@ -948,7 +974,7 @@ export function CrudPage({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {orderedRows.map((row) => (
+              {pagina.itens.map((row) => (
                 <TableRow key={String(row["id"])}>
                   {tableFields.map((f) => (
                     <TableCell key={f.name} data-label={f.label}>

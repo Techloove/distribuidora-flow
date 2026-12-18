@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { mesBr as mesPadrao } from "@/lib/formatacao";
 import { getModalidade } from "@/lib/modalidade-store";
 import { useQuery } from "@tanstack/react-query";
@@ -46,13 +47,13 @@ export const Route = createFileRoute("/_app/financeiro")({
 type Row = Record<string, unknown>;
 
 function FinanceiroPage() {
-  const { client } = useSupabase();
+  const { client, user, roles } = useSupabase();
   const { centro } = useCentro();
   const perm = usePermissoesFin();
 
   const indicadores = useQuery({
-    queryKey: [...["dashboard_financeiro", centro], getModalidade()],
-    enabled: !!client,
+    queryKey: [...["dashboard_financeiro", centro, user?.id, roles.join(",")], getModalidade()],
+    enabled: !!client && !!user && perm.pode("financeiro_ver"),
     queryFn: async () => {
       const { data, error } = await client!.rpc("dashboard_financeiro", {
         _centro: centro || null,
@@ -63,36 +64,40 @@ function FinanceiroPage() {
   });
 
   const realizado = useQuery({
-    queryKey: [...["vw_fluxo_realizado", centro], getModalidade()],
-    enabled: !!client,
-    queryFn: async () => {
-      let q = client!.from("vw_fluxo_realizado").select("*");
+    queryKey: [...["vw_fluxo_realizado", centro, user?.id, roles.join(",")], getModalidade()],
+    enabled: !!client && !!user && perm.pode("financeiro_ver"),
+    queryFn: async ({ signal }) => {
+      let q = client!.from("vw_fluxo_realizado").select("data,entradas,saidas");
       if (centro) q = q.eq("centro_id", centro);
-      const { data, error } = await q;
+      const { data, error } = await q.abortSignal(signal);
       if (error) throw new Error(error.message);
       return (data ?? []) as Row[];
     },
   });
 
   const dre = useQuery({
-    queryKey: [...["vw_dre_mensal", centro], getModalidade()],
-    enabled: !!client,
-    queryFn: async () => {
-      let q = client!.from("vw_dre_mensal").select("*");
+    queryKey: [...["vw_dre_mensal", centro, user?.id, roles.join(",")], getModalidade()],
+    enabled: !!client && !!user && perm.pode("financeiro_ver"),
+    queryFn: async ({ signal }) => {
+      let q = client!
+        .from("vw_dre_mensal")
+        .select(
+          "periodo,receita_bruta,receita_financeira,cpv,desp_administrativa,desp_comercial,desp_vendas,desp_logistica,desp_operacional,desp_financeira",
+        );
       if (centro) q = q.eq("centro_id", centro);
-      const { data, error } = await q;
+      const { data, error } = await q.abortSignal(signal);
       if (error) throw new Error(error.message);
       return (data ?? []) as Row[];
     },
   });
 
   const despesas = useQuery({
-    queryKey: [...["vw_despesas_categoria", centro], getModalidade()],
-    enabled: !!client,
-    queryFn: async () => {
-      let q = client!.from("vw_despesas_categoria").select("*");
+    queryKey: [...["vw_despesas_categoria", centro, user?.id, roles.join(",")], getModalidade()],
+    enabled: !!client && !!user && perm.pode("financeiro_ver"),
+    queryFn: async ({ signal }) => {
+      let q = client!.from("vw_despesas_categoria").select("categoria,valor");
       if (centro) q = q.eq("centro_id", centro);
-      const { data, error } = await q;
+      const { data, error } = await q.abortSignal(signal);
       if (error) throw new Error(error.message);
       return (data ?? []) as Row[];
     },
@@ -104,7 +109,7 @@ function FinanceiroPage() {
   const lucro = faturamento - custo;
   const margem = faturamento > 0 ? (lucro / faturamento) * 100 : 0;
 
-  const porMes = (() => {
+  const porMes = useMemo(() => {
     const map = new Map<string, { periodo: string; entradas: number; saidas: number }>();
     for (const r of realizado.data ?? []) {
       const p = String(r["data"] ?? "").slice(0, 7);
@@ -118,9 +123,9 @@ function FinanceiroPage() {
       .sort((a, b) => a.periodo.localeCompare(b.periodo))
       .slice(-12)
       .map((m) => ({ ...m, saldo: m.entradas - m.saidas }));
-  })();
+  }, [realizado.data]);
 
-  const resultadoMes = (() => {
+  const resultadoMes = useMemo(() => {
     const map = new Map<string, { periodo: string; receita: number; despesa: number }>();
     for (const r of dre.data ?? []) {
       const p = String(r["periodo"] ?? "");
@@ -138,9 +143,9 @@ function FinanceiroPage() {
       map.set(p, item);
     }
     return [...map.values()].sort((a, b) => a.periodo.localeCompare(b.periodo)).slice(-12);
-  })();
+  }, [dre.data]);
 
-  const porCategoria = (() => {
+  const porCategoria = useMemo(() => {
     const map = new Map<string, number>();
     for (const r of despesas.data ?? []) {
       const k = String(r["categoria"] ?? "Sem categoria");
@@ -150,7 +155,7 @@ function FinanceiroPage() {
       .map(([categoria, valor]) => ({ categoria, valor }))
       .sort((a, b) => b.valor - a.valor)
       .slice(0, 8);
-  })();
+  }, [despesas.data]);
 
   if (!perm.carregando && !perm.pode("financeiro_ver")) {
     return (

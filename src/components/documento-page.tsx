@@ -1,3 +1,4 @@
+import { useListaPaginada } from "@/components/ui/lista-paginada";
 import { planoEntrada, rotuloParcela } from "@/lib/entrada-pedido";
 import { representantePadraoDocumento } from "@/lib/representante-documento";
 import { NegociarPrecoItem } from "@/components/negociar-preco-item";
@@ -279,7 +280,12 @@ export function DocumentoPage({
   };
 
   const produtos = useQuery({
-    queryKey: [...["produtos", "options", "documentos"], getModalidade()],
+    queryKey: [
+      ...["produtos", "options", "documentos"],
+      user?.id,
+      permissoes.assinatura,
+      getModalidade(),
+    ],
     enabled: !!client && !!selected,
     queryFn: async () => {
       return lerPaginas<Row>((inicio, fim) =>
@@ -300,7 +306,8 @@ export function DocumentoPage({
     [produtos.data],
   );
   const centros = useQuery({
-    queryKey: [...["centros", "options", "documentos"], getModalidade()],
+    queryKey: [...["centros", "options", "documentos"], user?.id, getModalidade()],
+    staleTime: 60_000,
     enabled: !!client,
     queryFn: async () => {
       const { data, error } = await client!
@@ -314,7 +321,8 @@ export function DocumentoPage({
   });
 
   const rotas = useQuery({
-    queryKey: [...["rotas", "options"], getModalidade()],
+    queryKey: [...["rotas", "options"], user?.id, getModalidade()],
+    staleTime: 60_000,
     enabled: !!client && config.table === "pedidos",
     queryFn: async () => {
       const { data, error } = await client!
@@ -328,7 +336,8 @@ export function DocumentoPage({
   });
 
   const representantes = useQuery({
-    queryKey: [...["representantes", "options", "documentos"], getModalidade()],
+    queryKey: [...["representantes", "options", "documentos"], user?.id, getModalidade()],
+    staleTime: 60_000,
     enabled: !!client && config.table === "pedidos",
     queryFn: async () => {
       const { data, error } = await client!
@@ -345,8 +354,11 @@ export function DocumentoPage({
     representantes.data?.find((r) => r["profile_id"] && r["profile_id"] === user?.id)?.["id"] ?? "",
   );
 
-  const representanteNome = (id: unknown) =>
-    String(representantes.data?.find((r) => r["id"] === id)?.["nome"] ?? "—");
+  const representantesPorId = useMemo(
+    () => indexarPrimeiro(representantes.data ?? [], (r) => r["id"]),
+    [representantes.data],
+  );
+  const representanteNome = (id: unknown) => String(representantesPorId.get(id)?.["nome"] ?? "—");
 
   const podeEntrada = permissoes.pode("pedidos_entrada");
   const formas = useQuery({
@@ -499,7 +511,11 @@ export function DocumentoPage({
       .map((s) => ({ value: s, label: config.table === "pedidos" ? nomeStatusPedido(s) : s }));
   }, [docs.data, config.table, hoje]);
 
-  const totalFiltrado = docsFiltrados.reduce((s, d) => s + Number(d["total_liquido"] ?? 0), 0);
+  const pagina = useListaPaginada(docsFiltrados, [config.table, centro, getModalidade(), filtros]);
+  const totalFiltrado = useMemo(
+    () => docsFiltrados.reduce((s, d) => s + Number(d["total_liquido"] ?? 0), 0),
+    [docsFiltrados],
+  );
 
   const selectedFromList = docs.data?.find((d) => d["id"] === selected);
   const selectedDoc = useQuery({
@@ -1580,7 +1596,7 @@ export function DocumentoPage({
       (roles.includes("admin") || roles.includes("gestor"))
         ? (() => {
             const custos = (itens.data ?? []).map((it) => {
-              const p = (produtos.data ?? []).find((x) => x["id"] === it["produto_id"]);
+              const p = produtosPorId.get(it["produto_id"]);
               return {
                 ...custoItemPedido(it, p, inter),
                 quantidade: Number(it["quantidade"] ?? 0),
@@ -2041,6 +2057,7 @@ export function DocumentoPage({
         <p className="text-xs text-muted-foreground">
           {abertos} em andamento · {docsFiltrados.length} no filtro
         </p>
+        {pagina.controles}
 
         <div className="rounded-lg border border-border bg-card sm:overflow-x-auto">
           {docs.isLoading ? (
@@ -2079,7 +2096,7 @@ export function DocumentoPage({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {docsFiltrados.map((d) => {
+                  {pagina.itens.map((d) => {
                     const ativo = selected === d["id"];
                     return (
                       <tr

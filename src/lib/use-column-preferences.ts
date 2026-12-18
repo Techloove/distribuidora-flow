@@ -9,6 +9,7 @@ export function useColumnPreferences(screen: string, enabled = true) {
   const key = ["preferencias-colunas", user?.id, screen];
   const saved = useQuery({
     queryKey: key,
+    staleTime: 60_000,
     enabled: !!client && !!user && enabled,
     queryFn: async (): Promise<string[] | null> => {
       const { data, error } = await client!

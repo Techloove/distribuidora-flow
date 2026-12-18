@@ -1,5 +1,15 @@
 [
   {
+    "versao": "1.86.0",
+    "data": "2026-12-18",
+    "titulo": "Agilizar listas, pesquisas e relatórios do sistema",
+    "motivo": "Reduzir a espera em tabelas extensas e evitar consultas repetidas durante a navegação.",
+    "novidades": [
+      "Listas de cadastros, pedidos, compras, títulos, estoque, comissões e rentabilidade mostram 50 registros por página. Totais e impressão consideram o filtro completo.",
+      "A busca textual de comissões reutiliza os dados carregados. Relatórios financeiros e comissões buscam registros em lotes."
+    ]
+  },
+  {
     "versao": "1.85.6",
     "data": "2026-12-18",
     "titulo": "Agilizar o Dashboard e a consulta de comissões pendentes",

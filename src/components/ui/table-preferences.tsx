@@ -48,7 +48,9 @@ export function TablePreferences({
       );
     };
     read();
-    const observer = new MutationObserver(read);
+    const observer = new MutationObserver((records) => {
+      if (records.some(({ target }) => target === el || el.tHead?.contains(target))) read();
+    });
     observer.observe(el, { childList: true, subtree: true, characterData: true });
     return () => observer.disconnect();
   }, [table, id]);
