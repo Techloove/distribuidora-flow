@@ -1,4 +1,4 @@
-import { idsConsulta } from "@/lib/ids-consulta";
+import { idsConsulta, lerPorIds } from "@/lib/ids-consulta";
 import { useListaPaginada } from "@/components/ui/lista-paginada";
 import { planoEntrada, rotuloParcela } from "@/lib/entrada-pedido";
 import { representantePadraoDocumento } from "@/lib/representante-documento";
@@ -413,11 +413,7 @@ export function DocumentoPage({
           return consulta.order("descricao").order("id").range(inicio, fim).abortSignal(signal);
         });
       if (idsPedido === null) return buscar();
-      const dados: Row[] = [];
-      for (let i = 0; i < idsPedido.length; i += 80) {
-        dados.push(...(await buscar(idsPedido.slice(i, i + 80))));
-      }
-      return dados;
+      return lerPorIds(idsPedido, buscar);
     },
   });
 

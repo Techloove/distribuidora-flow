@@ -1,5 +1,15 @@
 [
   {
+    "versao": "1.88.3",
+    "data": "2026-12-18",
+    "titulo": "Agilizar a consulta de devoluções",
+    "motivo": "Evitar a leitura de todo o catálogo ao abrir a lista de devoluções.",
+    "novidades": [
+      "A consulta de uma devolução busca apenas os produtos dos itens. Rascunhos editáveis mantêm o catálogo completo.",
+      "Clientes, pedidos, devoluções e itens são consultados em páginas para evitar cortes em listas extensas."
+    ]
+  },
+  {
     "versao": "1.88.2",
     "data": "2026-12-18",
     "titulo": "Agilizar a consulta de produtos e o acompanhamento de boletos",

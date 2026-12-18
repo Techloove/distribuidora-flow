@@ -6,6 +6,7 @@
     "resumo": "Entenda o menu, o perfil de acesso e a loja selecionada.",
     "modulos": [],
     "passos": [
+      "Em Devoluções, selecione um registro para consultar os produtos dos itens. Rascunhos com permissão de edição carregam o catálogo completo. Se a consulta dos itens ou produtos falhar, use Tentar novamente.",
       "Ao abrir um pedido, o sistema busca os dados dos produtos já incluídos. Para adicionar itens, use o catálogo da loja. Em Boletos, as consultas de tarifas da página são separadas por banco e podem ser reaproveitadas por até um minuto.",
       "Com a fase 412, ao quitar um título com boleto ativo em Contas a receber, escolha Solicitar cancelamento ou Manter boleto ativo com justificativa. Em lote, decida por boleto. Após salvar o pagamento, o administrador autorizado confirma cada envio ao banco. Fechar sem enviar deixa a cobrança para revisão em Boletos. Pagamento parcial preserva a cobrança. A decisão fica nos históricos da parcela e do boleto.",
       "Em Boletos, o aviso vermelho mostra títulos pagos com cobranças ainda registradas, inclusive anteriores à fase 412. A data exibida no alerta é a do pagamento da parcela em Contas a receber. A liquidação bancária é indicada separadamente. Ver boleto abre a cobrança. Confira o recebimento e a situação bancária antes de cancelar. Se a baixa já foi solicitada, consulte o resultado antes de qualquer nova ação.",

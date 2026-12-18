@@ -1,3 +1,6 @@
+import { idsConsulta, lerPorIds } from "@/lib/ids-consulta";
+import { indexarPrimeiro } from "@/lib/indices-listas";
+import { lerPaginas } from "@/lib/paginacao";
 import { dataBr as dataPadrao } from "@/lib/formatacao";
 import { SearchSelect } from "@/components/ui/search-select";
 import { getModalidade } from "@/lib/modalidade-store";
@@ -55,8 +58,9 @@ type Row = Record<string, unknown>;
 
 function DevolucoesPage() {
   const { pedido: pedidoReferencia } = Route.useSearch();
-  const { client, canManage: gestao } = useSupabase();
+  const { client, user, canManage: gestao } = useSupabase();
   const permissoes = usePermissoesRotinas();
+  const escopo = [user?.id, permissoes.assinatura, getModalidade()];
   const canManage = gestao && permissoes.pode("devolucao_operar");
   const queryClient = useQueryClient();
   const [selected, setSelected] = useState<string | null>(null);
@@ -69,7 +73,7 @@ function DevolucoesPage() {
   });
   const referenciaAplicada = useRef("");
   const origem = useQuery({
-    queryKey: ["devolucao-origem", pedidoReferencia],
+    queryKey: ["devolucao-origem", pedidoReferencia, ...escopo],
     enabled: !!client && !!pedidoReferencia,
     queryFn: async () => {
       const r = await client!
@@ -102,33 +106,37 @@ function DevolucoesPage() {
   const setF = (k: string, v: string) => setFiltros((s) => ({ ...s, [k]: v }));
 
   const devolucoes = useQuery({
-    queryKey: [...["devolucoes"], getModalidade()],
+    queryKey: ["devolucoes", ...escopo],
     enabled: !!client,
-    queryFn: async () => {
-      const { data, error } = await client!
-        .from("devolucoes")
-        .select("*")
-        .order("numero", { ascending: false });
-      if (error) throw new Error(error.message);
-      return (data ?? []) as Row[];
-    },
+    queryFn: ({ signal }) =>
+      lerPaginas<Row>((inicio, fim) =>
+        client!
+          .from("devolucoes")
+          .select("*")
+          .order("numero", { ascending: false })
+          .order("id")
+          .range(inicio, fim)
+          .abortSignal(signal),
+      ),
   });
 
   const clientes = useQuery({
-    queryKey: [...["clientes", "options"], getModalidade()],
+    queryKey: ["clientes", "options", "devolucoes", ...escopo],
     enabled: !!client,
-    queryFn: async () => {
-      const { data, error } = await client!
-        .from("clientes")
-        .select("id, razao_social")
-        .order("razao_social");
-      if (error) throw new Error(error.message);
-      return (data ?? []) as Row[];
-    },
+    queryFn: ({ signal }) =>
+      lerPaginas<Row>((inicio, fim) =>
+        client!
+          .from("clientes")
+          .select("id, razao_social")
+          .order("razao_social")
+          .order("id")
+          .range(inicio, fim)
+          .abortSignal(signal),
+      ),
   });
 
   const centros = useQuery({
-    queryKey: [...["centros", "options", "devolucoes"], getModalidade()],
+    queryKey: [...["centros", "options", "devolucoes"], ...escopo],
     enabled: !!client,
     queryFn: async () => {
       const { data, error } = await client!.from("centros").select("id, nome").order("nome");
@@ -138,71 +146,93 @@ function DevolucoesPage() {
   });
 
   const pedidos = useQuery({
-    queryKey: [...["pedidos", "faturados", head.cliente_id], getModalidade()],
+    queryKey: [...["pedidos", "faturados", head.cliente_id], ...escopo],
     enabled: !!client && !!head.cliente_id,
-    queryFn: async () => {
-      const { data, error } = await client!
-        .from("pedidos")
-        .select("id, numero, total_liquido")
-        .eq("cliente_id", head.cliente_id)
-        .in("status", [
-          "confirmado",
-          "separacao",
-          "separado",
-          "conferido",
-          "faturado",
-          "nf_emitida",
-          "em_carga",
-          "em_rota",
-          "entregue",
-          "parcial",
-          "nao_entregue",
-          "devolvido",
-        ])
-        .order("numero", { ascending: false });
-      if (error) throw new Error(error.message);
-      return (data ?? []) as Row[];
-    },
-  });
-
-  const produtos = useQuery({
-    queryKey: [...["produtos", "options", "devolucoes"], getModalidade()],
-    enabled: !!client,
-    queryFn: async () => {
-      const { data, error } = await client!
-        .from("produtos_consulta_324")
-        .select("id, codigo, descricao, preco_venda")
-        .order("descricao");
-      if (error) throw new Error(error.message);
-      return (data ?? []) as Row[];
-    },
+    queryFn: ({ signal }) =>
+      lerPaginas<Row>((inicio, fim) =>
+        client!
+          .from("pedidos")
+          .select("id, numero, total_liquido")
+          .eq("cliente_id", head.cliente_id)
+          .in("status", [
+            "confirmado",
+            "separacao",
+            "separado",
+            "conferido",
+            "faturado",
+            "nf_emitida",
+            "em_carga",
+            "em_rota",
+            "entregue",
+            "parcial",
+            "nao_entregue",
+            "devolvido",
+          ])
+          .order("numero", { ascending: false })
+          .order("id")
+          .range(inicio, fim)
+          .abortSignal(signal),
+      ),
   });
 
   const itens = useQuery({
-    queryKey: ["devolucao_itens", selected],
+    queryKey: ["devolucao_itens", selected, ...escopo],
     enabled: !!client && !!selected,
-    queryFn: async () => {
-      const { data, error } = await client!
-        .from("devolucao_itens")
-        .select("*")
-        .eq("devolucao_id", selected!)
-        .order("created_at");
-      if (error) throw new Error(error.message);
-      return (data ?? []) as Row[];
-    },
+    queryFn: ({ signal }) =>
+      lerPaginas<Row>((inicio, fim) =>
+        client!
+          .from("devolucao_itens")
+          .select("*")
+          .eq("devolucao_id", selected!)
+          .order("created_at")
+          .order("id")
+          .range(inicio, fim)
+          .abortSignal(signal),
+      ),
   });
 
   const doc = devolucoes.data?.find((d) => d["id"] === selected) ?? null;
+  const editar = doc?.["status"] === "rascunho" && canManage;
+  const ids = useMemo(
+    () => (editar ? null : idsConsulta(itens.data ?? [], "produto_id")),
+    [editar, itens.data],
+  );
+  const produtos = useQuery({
+    queryKey: ["produtos", "options", "devolucoes", ...escopo, ids],
+    enabled: !!client && !!doc && !permissoes.carregando && (editar || itens.isSuccess),
+    queryFn: ({ signal }) => {
+      const buscar = (lote?: string[]) =>
+        lerPaginas<Row>((inicio, fim) => {
+          let q = client!
+            .from("produtos_consulta_324")
+            .select("id, codigo, descricao, preco_venda");
+          if (lote) q = q.in("id", lote);
+          return q.order("descricao").order("id").range(inicio, fim).abortSignal(signal);
+        });
+      return ids === null ? buscar() : lerPorIds(ids, buscar);
+    },
+  });
+  const porProduto = useMemo(
+    () => indexarPrimeiro(produtos.data ?? [], (p) => p["id"]),
+    [produtos.data],
+  );
+  const porCliente = useMemo(
+    () => indexarPrimeiro(clientes.data ?? [], (p) => p["id"]),
+    [clientes.data],
+  );
+  const porCentro = useMemo(
+    () => indexarPrimeiro(centros.data ?? [], (p) => p["id"]),
+    [centros.data],
+  );
   const nomeProduto = (id: unknown) => {
-    const p = produtos.data?.find((x) => x["id"] === id);
+    const p = porProduto.get(id);
     return p ? `${String(p["codigo"] ?? "")} ${String(p["descricao"])}`.trim() : "—";
   };
   const cliName = useCallback(
-    (id: unknown) => String(clientes.data?.find((c) => c["id"] === id)?.["razao_social"] ?? "—"),
-    [clientes.data],
+    (id: unknown) => String(porCliente.get(id)?.["razao_social"] ?? "—"),
+    [porCliente],
   );
-  const centroName = (id: unknown) =>
-    String(centros.data?.find((c) => c["id"] === id)?.["nome"] ?? "—");
+  const centroName = (id: unknown) => String(porCentro.get(id)?.["nome"] ?? "—");
 
   const rows = useMemo(() => {
     let list = devolucoes.data ?? [];
@@ -526,7 +556,7 @@ function DevolucoesPage() {
                         className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
                         value={item.produto_id}
                         onChange={(e) => {
-                          const p = produtos.data?.find((x) => x["id"] === e.target.value);
+                          const p = porProduto.get(e.target.value);
                           setItem((f) => ({
                             ...f,
                             produto_id: e.target.value,
@@ -609,7 +639,17 @@ function DevolucoesPage() {
               </div>
 
               <div className="rounded-lg border border-border bg-card">
-                {itens.isLoading ? (
+                {itens.isError || produtos.isError ? (
+                  <div role="alert" className="p-4">
+                    Falha ao carregar itens ou produtos.{" "}
+                    <Button
+                      variant="outline"
+                      onClick={() => void (itens.isError ? itens.refetch() : produtos.refetch())}
+                    >
+                      Tentar novamente
+                    </Button>
+                  </div>
+                ) : itens.isLoading || produtos.isLoading ? (
                   <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
                     <Loader2 className="size-4 animate-spin" /> Carregando...
                   </div>
