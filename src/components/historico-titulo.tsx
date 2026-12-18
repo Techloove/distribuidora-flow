@@ -1,3 +1,4 @@
+import { HistoricoDecisaoBoleto } from "./historico-decisao-boleto";
 import { eventoFinanceiro, cobrancasParaConferir } from "@/lib/historico-baixa";
 import { lerPaginas } from "@/lib/paginacao";
 import { useState } from "react";
@@ -215,6 +216,7 @@ export function HistoricoTitulo({ titulo }: { titulo: Row }) {
                   {e}
                 </p>
               ))}
+              {open && acesso.pode("/boletos") && <HistoricoDecisaoBoleto titulo={id} />}
               <ol className="space-y-4 border-l pl-4">
                 {q.data?.events.map((e) => (
                   <li key={e.id}>

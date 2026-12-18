@@ -1,3 +1,4 @@
+import { HistoricoDecisaoBoleto } from "./historico-decisao-boleto";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSupabaseAnalitico as useSupabase } from "@/lib/supabase-provider";
@@ -23,6 +24,7 @@ export function HistoricoBoleto({
       className="my-3 rounded-md border p-3 text-sm"
     >
       <summary className="cursor-pointer font-medium">Histórico do boleto · {banco}</summary>
+      {boletoId && aberto && <HistoricoDecisaoBoleto boleto={boletoId} />}
       {api && boletoId && aberto && <Acompanhamento boletoId={boletoId} />}
       <ol className="mt-3 space-y-3" aria-label="Histórico bancário do boleto">
         {eventos.map((e) => (

@@ -1,3 +1,4 @@
+import { avisoCobranca, type Cobranca } from "@/lib/decisao-boleto";
 import { consultaBoletos } from "@/lib/consulta-boletos";
 import { SustarProtesto } from "./sustar-protesto";
 import { PainelAcoesBoleto } from "./painel-acoes-boleto";
@@ -249,6 +250,28 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
   };
 
   const daLoja = useMemo(() => filtrarCentro(carteira ?? [], centro), [carteira, centro]);
+  const pagos = useQuery({
+    queryKey: ["boletos", "pagos412", session?.user.id, roles.join(","), centro, modalidade],
+    enabled: !!client && !!session && canFinance,
+    staleTime: 15_000,
+    refetchInterval: 60_000,
+    retry: false,
+    queryFn: ({ signal }) =>
+      lerPaginas<Cobranca>((inicio, fim) => {
+        let q = client!.from("cobrancas_412").select("*").eq("pago", true);
+        if (centro) q = q.eq("centro_id", centro);
+        return q.order("id").range(inicio, fim).abortSignal(signal);
+      }),
+  });
+  const porPago = useMemo(() => new Map((pagos.data ?? []).map((b) => [b.id, b])), [pagos.data]);
+  const alertas = useMemo(
+    () =>
+      daLoja.filter(
+        (b) =>
+          porPago.has(String(b["id"])) && ["registrado", "vencido"].includes(String(b["status"])),
+      ),
+    [daLoja, porPago],
+  );
   const opcoesClientes = useMemo(() => {
     const ids = new Set(daLoja.map((b) => String(b["cliente_id"])));
     return (clientes.data ?? [])
@@ -621,6 +644,47 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
         </AlertDialogContent>
       </AlertDialog>
       <div className="space-y-6">
+        {canFinance && pagos.isError && (
+          <p role="alert" className="rounded-lg border p-3 text-destructive">
+            Não foi possível conferir boletos com título pago. Confira a fase 412.{" "}
+            <Button variant="link" onClick={() => void pagos.refetch()}>
+              Tentar novamente
+            </Button>
+          </p>
+        )}
+        {canFinance && alertas.length > 0 && (
+          <section
+            role="alert"
+            className="no-print rounded-xl border-2 border-red-600 bg-red-50 p-4 text-red-950"
+          >
+            <h2 className="text-base font-bold">
+              ⚠ Financeiro pago · {alertas.length} cobrança(s) ainda registrada(s)
+            </h2>
+            <p className="text-sm">
+              Todas as situações da loja e modalidade selecionadas. Confira o recebimento antes de
+              solicitar a baixa bancária.
+            </p>
+            <ul className="mt-2 max-h-60 divide-y divide-red-200 overflow-auto">
+              {alertas.map((b) => {
+                const id = String(b["id"]),
+                  c = porPago.get(id)!;
+                return (
+                  <li key={id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+                    <strong>
+                      {c.banco.toUpperCase()} · {c.nosso_numero || "Sem número"}
+                    </strong>{" "}
+                    {cliName(b["cliente_id"])} · {String(b["documento"] ?? "")}/
+                    {String(b["parcela"] ?? "")} · {brl(b["valor"])}
+                    <strong>{avisoCobranca(c)}</strong>
+                    <Link className="font-bold underline" to="/boletos" search={{ boleto: id }}>
+                      Ver boleto
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
         {(resumo.isFetched || origem.isFetched) &&
           (!centro || bancoLoja.isFetched) &&
           bancoLoja.data?.["banco"] !== "sicoob" && (
@@ -951,6 +1015,47 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
               {financeiroTarifas.error.message}
             </p>
           )}
+          {canFinance && pagos.isError && (
+            <p role="alert" className="rounded-lg border p-3 text-destructive">
+              Não foi possível conferir boletos com título pago. Confira a fase 412.{" "}
+              <Button variant="link" onClick={() => void pagos.refetch()}>
+                Tentar novamente
+              </Button>
+            </p>
+          )}
+          {canFinance && alertas.length > 0 && (
+            <section
+              role="alert"
+              className="no-print rounded-xl border-2 border-red-600 bg-red-50 p-4 text-red-950"
+            >
+              <h2 className="text-base font-bold">
+                ⚠ Financeiro pago · {alertas.length} cobrança(s) ainda registrada(s)
+              </h2>
+              <p className="text-sm">
+                Todas as situações da loja e modalidade selecionadas. Confira o recebimento antes de
+                solicitar a baixa bancária.
+              </p>
+              <ul className="mt-2 max-h-60 divide-y divide-red-200 overflow-auto">
+                {alertas.map((b) => {
+                  const id = String(b["id"]),
+                    c = porPago.get(id)!;
+                  return (
+                    <li key={id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+                      <strong>
+                        {c.banco.toUpperCase()} · {c.nosso_numero || "Sem número"}
+                      </strong>{" "}
+                      {cliName(b["cliente_id"])} · {String(b["documento"] ?? "")}/
+                      {String(b["parcela"] ?? "")} · {brl(b["valor"])}
+                      <strong>{avisoCobranca(c)}</strong>
+                      <Link className="font-bold underline" to="/boletos" search={{ boleto: id }}>
+                        Ver boleto
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
           {(resumo.isFetched || origem.isFetched) &&
             bancoLoja.data?.["banco"] === "sicoob" &&
             centro && (
@@ -1045,6 +1150,10 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
                         </TableRow>
                       );
                     const st = String(b["status"]);
+                    const alertaPago =
+                      canFinance && ["registrado", "vencido"].includes(st)
+                        ? porPago.get(String(b["id"]))
+                        : undefined;
                     const boletoCancelado = ["baixado", "cancelado"].includes(st);
                     const id = String(b["id"]);
                     const apresentacao = apresentacaoBoleto(b, {
@@ -1138,7 +1247,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
                     );
                     return (
                       <Fragment key={id}>
-                        <TableRow>
+                        <TableRow className={alertaPago ? "bg-red-50/80" : undefined}>
                           <TableCell
                             data-label="Boleto / parcela"
                             className="whitespace-nowrap font-medium"
@@ -1344,6 +1453,11 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
                             )}
                           </TableCell>
                           <TableCell data-label="Situação">
+                            {alertaPago && (
+                              <strong className="mb-1 block whitespace-normal rounded-md bg-red-700 px-2 py-1 text-center text-xs font-bold uppercase text-white">
+                                {avisoCobranca(alertaPago)}
+                              </strong>
+                            )}
                             {!!b["pagamento_apos_ajuste_285"] && (
                               <p
                                 role="alert"

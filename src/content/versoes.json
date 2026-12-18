@@ -1,5 +1,14 @@
 [
   {
+    "versao": "1.88.0",
+    "data": "2026-12-18",
+    "titulo": "Sinalizar boletos ativos após a quitação financeira",
+    "motivo": "Evitar cobranças indevidas após o recebimento direto pela empresa.",
+    "novidades": [
+      "A fase 412 destaca boletos do Sicredi e do Sicoob vinculados a títulos pagos. Na quitação individual ou em lote, a decisão fica registrada e o envio ao banco exige confirmação separada."
+    ]
+  },
+  {
     "versao": "1.87.3",
     "data": "2026-12-18",
     "titulo": "Identificar o usuário e o horário das baixas em Contas a receber",

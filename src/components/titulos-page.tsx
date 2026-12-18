@@ -1,3 +1,6 @@
+import { DecidirBoletos } from "./escolha-baixa";
+import { ConfirmarCancelamentos } from "./decisao-boleto";
+import { montarDecisoes, type Cobranca, type Escolhas } from "@/lib/decisao-boleto";
 import { useListaPaginada } from "@/components/ui/lista-paginada";
 import { IndicadoresCartorio } from "@/components/indicadores-cartorio";
 import { tarifasCartorioTitulos } from "@/lib/tarifas-cartorio-titulos";
@@ -453,6 +456,50 @@ export function TitulosPage({
     Number.isFinite(valorEfetivo) &&
     valorEfetivo > 0 &&
     Math.round(valorEfetivo * 100) <= Math.round(previaBaixa.total * 100);
+  const [escolhas, escolher] = useState<Escolhas>({});
+  const [envios, confirmarEnvios] = useState<Cobranca[]>([]);
+  const conferirIds = isReceber
+    ? target
+      ? [String(target["id"])]
+      : openBaixaLote
+        ? loteOriginal.map((t) => String(t["id"]))
+        : []
+    : [];
+  const vinculados = useQuery({
+    queryKey: ["boletos", "decisao412", session?.user.id, roles.join(","), conferirIds],
+    enabled: !!client && conferirIds.length > 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    gcTime: 0,
+    queryFn: async ({ signal }) => {
+      const lista: Cobranca[] = [];
+      for (let i = 0; i < conferirIds.length; i += 75) {
+        const { data, error } = await client!
+          .from("cobrancas_412")
+          .select("*")
+          .in("conta_receber_id", conferirIds.slice(i, i + 75))
+          .abortSignal(signal);
+        if (error) {
+          if (error.code === "PGRST205") return null;
+          throw new Error("Falha ao consultar boletos ativos.");
+        }
+        lista.push(...(data as Cobranca[]));
+      }
+      return lista;
+    },
+  });
+  const parcial =
+    !!target &&
+    !!previaBaixa &&
+    Math.round(valorEfetivo * 100) < Math.round(previaBaixa.total * 100);
+  const cobrancas = vinculados.data ?? [];
+  const decisoes = montarDecisoes(parcial ? [] : cobrancas, escolhas);
+  const bloquear =
+    isReceber &&
+    (vinculados.isPending ||
+      vinculados.isError ||
+      vinculados.isFetching ||
+      decisoes.some((d) => !d.decisao || (d.decisao === "manter" && !d.justificativa)));
   async function enviarBaixa(itens: Row[], dados: Record<string, unknown>, lote: boolean) {
     const resumo = itens.map((r) => ({
       id: String(r["id"]),
@@ -467,6 +514,24 @@ export function TitulosPage({
       resumo.some((t) => !Number.isFinite(t.pago) || !Number.isFinite(t.saldo) || t.saldo <= 0)
     )
       throw new Error("A seleção mudou. Reabra a baixa e confira os títulos.");
+    if (isReceber && vinculados.data !== null) {
+      if (bloquear) throw new Error("Confira as decisões dos boletos vinculados.");
+      const resposta = await client!.rpc("receber_com_decisao_412", {
+        _itens: resumo,
+        _dados: dados,
+        _lote: lote,
+        _decisoes: decisoes,
+      });
+      if (resposta.error) {
+        void vinculados.refetch();
+        void titulos.refetch();
+        throw new Error(resposta.error.message);
+      }
+      confirmarEnvios(
+        cobrancas.filter((b) => decisoes.some((d) => d.id === b.id && d.decisao === "cancelar")),
+      );
+      return;
+    }
     const { error } = await client!.rpc("baixa_conferida_409", {
       _tabela: config.table,
       _itens: resumo,
@@ -573,10 +638,32 @@ export function TitulosPage({
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const aviso =
+    isReceber &&
+    (vinculados.isError ? (
+      <Button variant="outline" onClick={() => void vinculados.refetch()}>
+        Falha ao conferir boletos · tentar novamente
+      </Button>
+    ) : vinculados.isPending ? (
+      <p>Conferindo boletos…</p>
+    ) : vinculados.data === null ? (
+      <p role="alert">Fase 412 pendente. Confira a cobrança em Boletos após o recebimento.</p>
+    ) : (
+      <DecidirBoletos
+        lista={cobrancas}
+        escolhas={escolhas}
+        alterar={escolher}
+        parcial={parcial}
+        ocupado={baixar.isPending || baixarLote.isPending}
+      />
+    ));
   const partnerName = (id: unknown) => String(parceirosPorId.get(id)?.["razao_social"] ?? "—");
 
   return (
     <div className="space-y-4">
+      {envios.length > 0 && (
+        <ConfirmarCancelamentos lista={envios} fechar={() => confirmarEnvios([])} />
+      )}
       <div className="no-print grid gap-4 sm:grid-cols-3 xl:grid-cols-5">
         <Card label="Em aberto" value={brl(totals.aberto)} />
         <Card label="Vencido" value={brl(totals.vencido)} tone />
@@ -610,6 +697,7 @@ export function TitulosPage({
                 setContaId("");
                 setFormaId("");
                 setData(hoje());
+                escolher({});
                 guardarLote(selecaoAtual);
                 setOpenBaixaLote(true);
               }}
@@ -933,6 +1021,7 @@ export function TitulosPage({
                           !canFinance || r["status"] === "pago" || r["status"] === "cancelado"
                         }
                         onClick={() => {
+                          escolher({});
                           setTarget(r);
                           setValorManual(false);
                           setContaId(String(r["conta_financeira_id"] ?? ""));
@@ -1020,7 +1109,7 @@ export function TitulosPage({
           if (!o && !baixar.isPending) setTarget(null);
         }}
       >
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
               {isReceber ? "Receber pagamento" : `${config.baixaLabel} título`}
@@ -1189,6 +1278,7 @@ export function TitulosPage({
               O valor da baixa deve ser maior que zero e não pode superar o total atualizado.
             </p>
           )}
+          {aviso}
           <DialogFooter>
             <Button variant="outline" disabled={baixar.isPending} onClick={() => setTarget(null)}>
               Cancelar
@@ -1197,6 +1287,7 @@ export function TitulosPage({
               onClick={() => baixar.mutate()}
               disabled={
                 baixar.isPending ||
+                bloquear ||
                 !valorBaixaValido ||
                 !contasBaixa.some((c) => c["id"] === contaId) ||
                 !data
@@ -1266,7 +1357,7 @@ export function TitulosPage({
           if (!baixarLote.isPending) setOpenBaixaLote(v);
         }}
       >
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Baixar títulos selecionados</DialogTitle>
             <DialogDescription>
@@ -1334,6 +1425,7 @@ export function TitulosPage({
               ))}
             </SearchSelect>
           </div>
+          {aviso}
           <DialogFooter>
             <Button
               variant="outline"
@@ -1343,7 +1435,9 @@ export function TitulosPage({
               Cancelar
             </Button>
             <Button
-              disabled={baixarLote.isPending || !contaId || !idsVisiveis.length || !data}
+              disabled={
+                bloquear || baixarLote.isPending || !contaId || !idsVisiveis.length || !data
+              }
               onClick={() => baixarLote.mutate()}
             >
               {baixarLote.isPending && <Loader2 className="size-4 animate-spin" />}Confirmar baixa
