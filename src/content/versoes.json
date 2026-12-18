@@ -1,5 +1,15 @@
 [
   {
+    "versao": "1.88.6",
+    "data": "2026-12-18",
+    "titulo": "Agilizar a seleção de produtos e a consulta de romaneios e inventários",
+    "motivo": "Evitar recriar o catálogo durante a edição de itens e reduzir buscas repetidas em listas extensas.",
+    "novidades": [
+      "Pedidos e Compras reaproveitam as opções de produtos ao editar quantidades.",
+      "Romaneios e Inventário localizam os dados de cada linha sem percorrer o cadastro inteiro."
+    ]
+  },
+  {
     "versao": "1.88.5",
     "data": "2026-12-18",
     "titulo": "Agilizar a conferência de compras por XML",

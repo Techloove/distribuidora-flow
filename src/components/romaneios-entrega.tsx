@@ -1,3 +1,4 @@
+import { indexarPrimeiro } from "@/lib/indices-listas";
 import { SearchSelect } from "@/components/ui/search-select";
 import { dataBr } from "@/lib/formatacao";
 import { getModalidade } from "@/lib/modalidade-store";
@@ -120,14 +121,26 @@ export function RomaneiosEntrega() {
     },
   });
 
+  const pedidosPorId = useMemo(
+    () => indexarPrimeiro(pedidos.data ?? [], (p) => p["id"]),
+    [pedidos.data],
+  );
+  const clientesPorId = useMemo(
+    () => indexarPrimeiro(clientes.data ?? [], (c) => c["id"]),
+    [clientes.data],
+  );
+  const transportadorasPorId = useMemo(
+    () => indexarPrimeiro(transportadoras.data ?? [], (t) => t["id"]),
+    [transportadoras.data],
+  );
   const pedidoLabel = useCallback(
     (id: unknown) => {
-      const p = pedidos.data?.find((x) => x["id"] === id);
+      const p = pedidosPorId.get(id);
       if (!p) return "—";
-      const cli = clientes.data?.find((c) => c["id"] === p["cliente_id"]);
+      const cli = clientesPorId.get(p["cliente_id"]);
       return `#${String(p["numero"])} · ${String(cli?.["razao_social"] ?? "—")}`;
     },
-    [pedidos.data, clientes.data],
+    [pedidosPorId, clientesPorId],
   );
 
   const rows = useMemo(() => {
@@ -178,7 +191,7 @@ export function RomaneiosEntrega() {
   });
 
   const transportadoraLabel = (id: unknown) =>
-    String(transportadoras.data?.find((t) => t["id"] === id)?.["razao_social"] ?? "—");
+    String(transportadorasPorId.get(id)?.["razao_social"] ?? "—");
 
   function openEdit(r: Row) {
     setEditing(r);
@@ -338,11 +351,7 @@ export function RomaneiosEntrega() {
                       </td>
                       <td data-label="Pedido" className="max-w-[320px] truncate px-4 py-2.5">
                         <ReferenciaRegistro tipo="pedido" id={r["pedido_id"]}>
-                          #
-                          {String(
-                            pedidos.data?.find((p) => p["id"] === r["pedido_id"])?.["numero"] ??
-                              "—",
-                          )}
+                          #{String(pedidosPorId.get(r["pedido_id"])?.["numero"] ?? "—")}
                         </ReferenciaRegistro>
                         {" · "}
                         <ReferenciaRegistro tipo="clientePedido" id={r["pedido_id"]}>

@@ -110,6 +110,7 @@ export function DepositosInventario({
       return { rows: (data ?? []) as Registro[], count };
     },
   });
+  const emContagem = inv.data?.find((i) => i["id"] === inventario)?.["status"] === "contagem";
   const porId = useMemo(() => indexarPrimeiro(produtos, (p) => p["id"]), [produtos]);
   const label = (id: unknown) => String(porId.get(id)?.["descricao"] ?? id);
   return (
@@ -220,7 +221,7 @@ export function DepositosInventario({
               {saldos.error && <p role="alert">{saldos.error.message}</p>}
               <div className="max-h-64 overflow-auto space-y-2">
                 {saldos.data?.rows
-                  .filter((s) => produtos.some((p) => p["id"] === s["produto_id"]))
+                  .filter((s) => porId.has(s["produto_id"]))
                   .map((s) => (
                     <div className="border-b py-2 text-sm" key={String(s["produto_id"])}>
                       {label(s["produto_id"])} — {String(s["quantidade"])} ·{" "}
@@ -296,7 +297,7 @@ export function DepositosInventario({
                           rpc.isPending ||
                           (contagens[id] ?? "") === "" ||
                           Number(contagens[id]) < 0 ||
-                          inv.data?.find((i) => i["id"] === inventario)?.["status"] !== "contagem"
+                          !emContagem
                         }
                         onClick={() =>
                           rpc.mutate({
@@ -367,7 +368,7 @@ export function DepositosInventario({
                             !produto ||
                             novoContado === "" ||
                             Number(novoContado) < 0 ||
-                            inv.data?.find((i) => i["id"] === inventario)?.["status"] !== "contagem"
+                            !emContagem
                           }
                           onClick={() =>
                             rpc.mutate({
@@ -388,10 +389,7 @@ export function DepositosInventario({
                 )}
                 {inventario && perm.pode("inventario_conferir") && (
                   <Button
-                    disabled={
-                      rpc.isPending ||
-                      inv.data?.find((i) => i["id"] === inventario)?.["status"] !== "contagem"
-                    }
+                    disabled={rpc.isPending || !emContagem}
                     onClick={() =>
                       rpc.mutate({
                         nome: "conferir_inventario_213",

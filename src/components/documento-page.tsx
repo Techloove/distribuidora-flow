@@ -1,3 +1,4 @@
+import { catalogoDocumento } from "@/lib/catalogo-selecao";
 import { idsConsulta, lerPorIds } from "@/lib/ids-consulta";
 import { useListaPaginada } from "@/components/ui/lista-paginada";
 import { planoEntrada, rotuloParcela } from "@/lib/entrada-pedido";
@@ -2554,7 +2555,7 @@ export function DocumentoPage({
                             inputId="compra-produto"
                             inputClassName="h-11"
                             produtos={produtosDisponiveis}
-                            comprados={comprados.data ?? new Map()}
+                            comprados={comprados.data}
                             value={item.produto_id}
                             onPick={(id) => pickProduto(id)}
                           />
@@ -2705,7 +2706,7 @@ export function DocumentoPage({
                         )}
                         <ProdutoPicker
                           produtos={produtosDisponiveis}
-                          comprados={comprados.data ?? new Map()}
+                          comprados={comprados.data}
                           value={item.produto_id}
                           onPick={(id) => pickProduto(id)}
                         />
@@ -3694,32 +3695,22 @@ function ProdutoPicker({
   inputClassName = "h-9",
 }: {
   produtos: Row[];
-  comprados: Map<string, number>;
+  comprados: Map<string, number> | undefined;
   value: string;
   onPick: (id: string) => void;
   inputId?: string;
   inputClassName?: string;
 }) {
+  const catalogo = useMemo(() => catalogoDocumento(produtos, comprados), [produtos, comprados]);
   return (
     <SearchSelect
       id={inputId}
       aria-label="Produto"
       className={inputClassName}
       value={value}
-      onChange={(e) => onPick(e.target.value)}
-    >
-      <option value="">Buscar por código ou nome</option>
-      {produtos.map((p) => (
-        <option
-          key={String(p["id"])}
-          value={String(p["id"])}
-          data-search={[p["codigo"], p["ean"], p["sku"]].filter(Boolean).join(" ")}
-          data-detail={`est. ${String(p["estoque_atual"] ?? 0)}${(comprados.get(String(p["id"])) ?? 0) > 0 ? ` · C ${comprados.get(String(p["id"]))}` : ""}`}
-        >
-          {String(p["codigo"] ?? "—")} · {String(p["descricao"])}
-        </option>
-      ))}
-    </SearchSelect>
+      catalogo={catalogo}
+      aoEscolher={onPick}
+    />
   );
 }
 

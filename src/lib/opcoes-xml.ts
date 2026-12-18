@@ -1,6 +1,4 @@
-import { indexarPrimeiro } from "./indices-listas";
-import type { TextoBuscaPreparado } from "./busca-selecao";
-
+import { criarCatalogo } from "./catalogo-selecao";
 export function opcoesProdutosXml(produtos: readonly Record<string, unknown>[]) {
   const lista = [
     {
@@ -16,9 +14,5 @@ export function opcoesProdutosXml(produtos: readonly Record<string, unknown>[]) 
       return { value: String(p["id"]), label, busca: label, disabled: false, detail: "" };
     }),
   ];
-  return {
-    lista,
-    porValor: indexarPrimeiro(lista, (o) => o.value),
-    indice: new WeakMap<(typeof lista)[number], TextoBuscaPreparado>(),
-  };
+  return criarCatalogo(lista);
 }
