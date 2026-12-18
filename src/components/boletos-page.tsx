@@ -103,9 +103,13 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
   const queryClient = useQueryClient();
   const canFinance =
     roles.includes("admin") || roles.includes("gestor") || roles.includes("financeiro");
-  const [filtros, setFiltros] = useState<Record<string, string>>(() =>
-    filtrosIniciaisBoletos(referencia),
+  const [filtros, setFiltros] = useState<Record<string, string>>({});
+  const [situacao, setSituacao] = useState(
+    () => filtrosIniciaisBoletos(referencia)["status"] ?? "",
   );
+  const [ordem, setOrdem] = useState("");
+  const [pagina, setPagina] = useState(0);
+  const [imprimindo, setImprimindo] = useState(false);
   const [cancelarBoleto, setCancelarBoleto] = useState<Row | null>(null);
   const [motivoBaixa, setMotivoBaixa] = useState("");
   const [relogio, setRelogio] = useState(() => Date.now());
@@ -122,9 +126,18 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
       return;
     }
     setExpandido(null);
-    setFiltros(filtrosIniciaisBoletos());
+    setPagina(0);
+    setSituacao(filtrosIniciaisBoletos()["status"] ?? "");
+    setOrdem("");
+    setFiltros({});
   }
-  const setF = (k: string, v: string) => setFiltros((s) => ({ ...s, [k]: v }));
+  const setF = (k: string, v: string) => {
+    setPagina(0);
+    setExpandido(null);
+    if (k === "status") return setSituacao(v);
+    if (k === "ordem") return setOrdem(v);
+    setFiltros((s) => ({ ...s, [k]: v }));
+  };
 
   const consultarFn = useServerFn(sicrediConsultarBoleto),
     consultarSicoob = useServerFn(sicoobConsultarBoleto);
@@ -162,17 +175,23 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
   });
 
   const hoje = useMemo(() => hojeSaoPaulo(new Date(relogio)), [relogio]);
-  const situacao = filtros["status"] ?? "";
   const prioridade = situacao === "vencido";
-  const filtrada = !!situacao;
-  const boletos = useQuery(
-    consultaBoletos(client, session?.user.id, centro, getModalidade(), hoje, situacao),
-  );
+  const modalidade = getModalidade();
+  useEffect(() => {
+    setPagina(0);
+    setExpandido(null);
+  }, [centro, modalidade]);
+  // A leitura antecipada do menu continua disponível sem esperar a carteira inteira.
+  const vencidos = useQuery({
+    ...consultaBoletos(client, session?.user.id, centro, modalidade, hoje, "vencido"),
+    enabled: prioridade && !!client && !!session,
+  });
 
   // Os cartões e alertas abrangem outras situações, mesmo com a lista filtrada.
   const resumo = useQuery({
     queryKey: ["boletos", "resumo", session?.user.id, centro, getModalidade()],
-    enabled: filtrada && !!client && !!session && boletos.isSuccess,
+    enabled: !!client && !!session,
+    staleTime: 60_000,
     queryFn: ({ signal }) =>
       lerPaginas<Row>(
         (inicio, fim) => {
@@ -191,7 +210,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
       ),
     select: normalizarResumo,
   });
-  const carteira = filtrada ? resumo.data : (boletos.data ?? resumo.data);
+  const carteira = resumo.data;
   const totaisProntos = !!carteira;
   const clientes = useQuery({
     queryKey: [...["clientes", "options", session?.user.id], getModalidade()],
@@ -229,11 +248,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
     queryClient.invalidateQueries({ queryKey: ["sicredi-tarifa"] });
   };
 
-  const detalhes = useMemo(() => filtrarCentro(boletos.data ?? [], centro), [boletos.data, centro]);
-  const daLoja = useMemo(
-    () => (carteira ? filtrarCentro(carteira, centro) : detalhes),
-    [carteira, centro, detalhes],
-  );
+  const daLoja = useMemo(() => filtrarCentro(carteira ?? [], centro), [carteira, centro]);
   const opcoesClientes = useMemo(() => {
     const ids = new Set(daLoja.map((b) => String(b["cliente_id"])));
     return (clientes.data ?? [])
@@ -246,46 +261,78 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
   );
   const opcoesRotas = useMemo(() => opcoesPedidoBoletos(daLoja, "rota"), [daLoja]);
   const opcoesFormas = useMemo(() => opcoesPedidoBoletos(daLoja, "forma"), [daLoja]);
+  // Trocar a situação não recalcula os totais nem as opções comerciais.
   const aplicarFiltros = useCallback(
-    (itens: Row[]) =>
-      filtrarBoletos(
+    (itens: Row[]) => {
+      const f = filtros;
+      return filtrarBoletos(
         itens.filter(
           (r) =>
             (!referencia || correspondeReferencia(r, referencia, true)) &&
-            (!filtros["banco"] || r["banco"] === filtros["banco"]),
+            (!f["banco"] || r["banco"] === f["banco"]),
         ),
-        { ...filtros, status: "" },
+        f,
         cliName,
-      ),
+      );
+    },
     [filtros, cliName, referencia],
   );
   const boletosResumo = useMemo(() => aplicarFiltros(daLoja), [aplicarFiltros, daLoja]);
+  const usarVencidos = prioridade && !vencidos.isError;
   const lista = useMemo(
-    () => (filtrada || !boletos.data ? aplicarFiltros(detalhes) : boletosResumo),
-    [filtrada, boletos.data, aplicarFiltros, detalhes, boletosResumo],
+    () =>
+      usarVencidos ? aplicarFiltros(filtrarCentro(vencidos.data ?? [], centro)) : boletosResumo,
+    [usarVencidos, aplicarFiltros, vencidos.data, centro, boletosResumo],
   );
   const boletosFiltrados = useMemo(
     () =>
       ordenarBoletos(
-        filtrarBoletos(lista, { status: filtros["status"] ?? "" }, cliName),
-        filtros["ordem"] ?? "vencimento_asc",
+        filtrarBoletos(lista, { status: situacao }, cliName),
+        ordem || "vencimento_asc",
       ),
-    [lista, filtros, cliName],
+    [lista, situacao, ordem, cliName],
   );
   const periodoInvalido = periodoBoletosInvalido(filtros);
-  // Consulta as origens de tarifa apenas quando há boletos do banco no escopo atual.
-  // Limita o tamanho da URL. Para carteiras maiores mantém a leitura paginada por loja.
-  const idsTarifas = useMemo(
-    () => (filtrada && detalhes.length <= 80 ? detalhes.map((b) => String(b["id"])) : null),
-    [filtrada, detalhes],
+  const tamanho = 40;
+  const paginas = Math.max(1, Math.ceil(boletosFiltrados.length / tamanho));
+  const atual = Math.min(pagina, paginas - 1);
+  const visiveis = useMemo(
+    () =>
+      imprimindo
+        ? boletosFiltrados
+        : boletosFiltrados.slice(atual * tamanho, (atual + 1) * tamanho),
+    [boletosFiltrados, atual, imprimindo],
   );
-  const temSicredi = boletos.isSuccess && detalhes.some((b) => b["banco"] === "sicredi");
+  const idsTarifas = useMemo(
+    () => (visiveis.length > tamanho ? null : visiveis.map((b) => String(b["id"]))),
+    [visiveis],
+  );
+  const paginaDetalhada = useQuery(
+    consultaBoletos(
+      client,
+      session?.user.id,
+      centro,
+      modalidade,
+      hoje,
+      situacao,
+      usarVencidos ? [] : (idsTarifas ?? undefined),
+    ),
+  );
+  const boletos = usarVencidos ? vencidos : paginaDetalhada;
+  const origem = usarVencidos ? vencidos : resumo;
+  const porId = useMemo(
+    () => indexarPrimeiro<Row, unknown>(boletos.data ?? [], (b) => b["id"]),
+    [boletos.data],
+  );
+  const listaCompleta = visiveis.length > 0 && visiveis.every((b) => porId.has(b["id"]));
+  const temSicredi = visiveis.some((b) => b["banco"] === "sicredi");
   const tarifas = useQuery({
     queryKey: [
       ...["sicredi-tarifa", "lista", session?.user.id, centro],
       getModalidade(),
       idsTarifas,
     ],
+    staleTime: 60_000,
     enabled: !!client && !!session && canFinance && temSicredi,
     queryFn: async () => {
       const rows: Row[] = [];
@@ -310,6 +357,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
 
   const tarifasApi = useQuery({
     queryKey: [...["sicredi-tarifas-api", session?.user.id, centro], getModalidade(), idsTarifas],
+    staleTime: 60_000,
     enabled: !!client && !!session && canFinance && temSicredi,
     refetchInterval: 60_000,
     queryFn: async () => {
@@ -356,6 +404,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
       getModalidade(),
       idsTarifas,
     ],
+    staleTime: 60_000,
     enabled: !!client && !!session && canFinance && temSicredi,
     refetchInterval: 60_000,
     queryFn: async () => {
@@ -382,8 +431,9 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
     },
   });
   const tarifasSicoob = useQuery({
+    staleTime: 60_000,
     queryKey: ["sicoob-tarifas-financeiro", session?.user.id, centro, getModalidade(), idsTarifas],
-    enabled: !!client && !!session && canFinance && detalhes.some((b) => b["banco"] === "sicoob"),
+    enabled: !!client && !!session && canFinance && visiveis.some((b) => b["banco"] === "sicoob"),
     refetchInterval: 60_000,
     queryFn: async () => {
       const rows: Row[] = [];
@@ -422,6 +472,35 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
       return result;
     },
   });
+  const aguardando =
+    origem.isFetching ||
+    boletos.isFetching ||
+    clientes.isFetching ||
+    tarifas.isFetching ||
+    tarifasApi.isFetching ||
+    financeiroTarifas.isFetching ||
+    tarifasSicoob.isFetching;
+  const falhaImpressao =
+    origem.isError ||
+    boletos.isError ||
+    clientes.isError ||
+    tarifas.isError ||
+    tarifasApi.isError ||
+    financeiroTarifas.isError ||
+    tarifasSicoob.isError;
+  useEffect(() => {
+    if (!imprimindo || aguardando) return;
+    if (falhaImpressao || !listaCompleta) {
+      toast.error("Não foi possível preparar a lista completa para impressão.");
+      setImprimindo(false);
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      window.print();
+      setImprimindo(false);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [imprimindo, aguardando, falhaImpressao, listaCompleta]);
   const consultar = useMutation({
     mutationFn: async (b: Row) => {
       const res = await (b["banco"] === "sicoob" ? consultarSicoob : consultarFn)({
@@ -483,8 +562,12 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
       description="Boletos por loja, com cobrança Sicredi e Sicoob via API e acompanhamento das parcelas."
       actions={
         <div className="flex gap-2">
-          <Button variant="secondary" onClick={() => window.print()}>
-            <Printer className="size-4" /> Imprimir
+          <Button
+            variant="secondary"
+            disabled={imprimindo || !boletosFiltrados.length}
+            onClick={() => setImprimindo(true)}
+          >
+            <Printer className="size-4" /> {imprimindo ? "Preparando…" : "Imprimir"}
           </Button>
         </div>
       }
@@ -538,7 +621,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
         </AlertDialogContent>
       </AlertDialog>
       <div className="space-y-6">
-        {boletos.isFetched &&
+        {(resumo.isFetched || origem.isFetched) &&
           (!centro || bancoLoja.isFetched) &&
           bancoLoja.data?.["banco"] !== "sicoob" && (
             <SicrediAutomatico
@@ -594,7 +677,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
           />
           <FilterSelect
             label="Ordenar por"
-            value={filtros["ordem"] ?? ""}
+            value={ordem}
             onChange={(v) => setF("ordem", v)}
             allLabel="Padrão: primeiro vencimento"
             options={[
@@ -632,7 +715,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
           />
           <FilterSelect
             label="Situação do boleto"
-            value={filtros["status"] ?? ""}
+            value={situacao}
             onChange={(v) => setF("status", v)}
             options={[
               { value: "em_aberto", label: "Em aberto (inclui vencidos)" },
@@ -720,7 +803,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
           </p>
         )}
 
-        {filtrada && boletos.isSuccess && !totaisProntos && (
+        {usarVencidos && vencidos.isSuccess && !totaisProntos && (
           <div role="status" className="text-sm text-muted-foreground">
             {resumo.isError ? (
               <Button variant="outline" onClick={() => void resumo.refetch()}>
@@ -735,7 +818,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
           <button
             type="button"
             onClick={() => setF("status", "em_aberto")}
-            aria-pressed={filtros["status"] === "em_aberto"}
+            aria-pressed={situacao === "em_aberto"}
             className="rounded-lg border border-border bg-card p-5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary aria-pressed:border-primary aria-pressed:ring-2 aria-pressed:ring-primary"
           >
             <p className="text-sm text-muted-foreground">
@@ -749,7 +832,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
           <button
             type="button"
             onClick={() => setF("status", "vencido")}
-            aria-pressed={filtros["status"] === "vencido"}
+            aria-pressed={situacao === "vencido"}
             className="rounded-lg border border-destructive/20 bg-card p-5 text-left transition-colors hover:bg-destructive/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive aria-pressed:border-destructive aria-pressed:ring-2 aria-pressed:ring-destructive"
           >
             <p className="text-sm text-destructive">
@@ -764,7 +847,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
           <button
             type="button"
             onClick={() => setF("status", "liquidado")}
-            aria-pressed={filtros["status"] === "liquidado"}
+            aria-pressed={situacao === "liquidado"}
             className="rounded-lg border border-border bg-card p-5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary aria-pressed:border-primary aria-pressed:ring-2 aria-pressed:ring-primary"
           >
             <p className="text-sm text-muted-foreground">
@@ -785,7 +868,7 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
           <button
             type="button"
             onClick={() => setF("status", "cancelados")}
-            aria-pressed={filtros["status"] === "cancelados"}
+            aria-pressed={situacao === "cancelados"}
             className="rounded-lg border border-destructive/20 bg-card p-5 text-left transition-colors hover:bg-destructive/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive aria-pressed:border-destructive aria-pressed:ring-2 aria-pressed:ring-destructive"
           >
             <p className="text-sm text-destructive">
@@ -803,6 +886,39 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
 
         <section className="print-area space-y-2">
           <h2 className="text-sm font-semibold">Boletos emitidos · {boletosFiltrados.length}</h2>
+          {paginas > 1 && !imprimindo && (
+            <nav
+              aria-label="Páginas de boletos"
+              className="no-print flex items-center gap-3 text-sm"
+            >
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!atual}
+                onClick={() => {
+                  setExpandido(null);
+                  setPagina(atual - 1);
+                }}
+              >
+                Anterior
+              </Button>
+              <span>
+                Página {atual + 1} de {paginas} · {atual * tamanho + 1}–
+                {atual * tamanho + visiveis.length} de {boletosFiltrados.length}
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={atual + 1 >= paginas}
+                onClick={() => {
+                  setExpandido(null);
+                  setPagina(atual + 1);
+                }}
+              >
+                Próxima
+              </Button>
+            </nav>
+          )}
           {bancoLoja.data?.["banco"] === "sicoob" ? (
             <p className="text-xs text-muted-foreground">
               Os cartões consideram loja, cliente, banco, representante, rota, forma de pagamento e
@@ -835,12 +951,14 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
               {financeiroTarifas.error.message}
             </p>
           )}
-          {boletos.isFetched && bancoLoja.data?.["banco"] === "sicoob" && centro && (
-            <SicoobAutomatico
-              centroId={centro}
-              carteira={{ boletos: carteira ? daLoja : undefined, cliente: cliName }}
-            />
-          )}
+          {(resumo.isFetched || origem.isFetched) &&
+            bancoLoja.data?.["banco"] === "sicoob" &&
+            centro && (
+              <SicoobAutomatico
+                centroId={centro}
+                carteira={{ boletos: carteira ? daLoja : undefined, cliente: cliName }}
+              />
+            )}
           {bancoLoja.data?.["banco"] !== "sicoob" && statusTarifas.data && (
             <p className="text-xs text-muted-foreground">
               Tarifas API ·{" "}
@@ -854,22 +972,22 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
             </p>
           )}
           <div className="rounded-lg border border-border bg-card">
-            {boletos.isLoading ? (
+            {origem.isLoading ? (
               <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
                 <Loader2 className="size-4 animate-spin" /> Carregando...
               </div>
-            ) : boletos.isError ? (
+            ) : origem.isError || boletos.isError ? (
               <div
                 role="alert"
                 className="flex flex-wrap items-center gap-3 p-6 text-sm text-destructive"
               >
-                {erroTempoConsulta(boletos.error)
+                {erroTempoConsulta(origem.error ?? boletos.error)
                   ? "A consulta demorou demais. Tente novamente ou selecione uma loja."
-                  : boletos.error.message}
+                  : (origem.error ?? boletos.error)?.message}
                 <Button
                   variant="outline"
                   disabled={boletos.isFetching}
-                  onClick={() => void boletos.refetch()}
+                  onClick={() => void (origem.isError ? origem : boletos).refetch()}
                 >
                   Tentar novamente
                 </Button>
@@ -901,7 +1019,31 @@ export function BoletosPage({ referencia }: { referencia?: BuscaReferencias }) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {boletosFiltrados.map((b) => {
+                  {visiveis.map((res) => {
+                    const b = porId.get(res["id"]);
+                    if (!b)
+                      return (
+                        <TableRow key={String(res["id"])}>
+                          <TableCell>{String(res["nosso_numero"] ?? "—")}</TableCell>
+                          <TableCell>{cliName(res["cliente_id"])}</TableCell>
+                          <TableCell>Vencimento: {dataBr(res["vencimento"])}</TableCell>
+                          <TableCell className="text-right">{brl(res["valor"])}</TableCell>
+                          <TableCell colSpan={3}>
+                            {boletos.isFetching ? (
+                              "Carregando detalhes…"
+                            ) : (
+                              <Button
+                                variant="link"
+                                onClick={() =>
+                                  void queryClient.invalidateQueries({ queryKey: ["boletos"] })
+                                }
+                              >
+                                Atualizar lista
+                              </Button>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      );
                     const st = String(b["status"]);
                     const boletoCancelado = ["baixado", "cancelado"].includes(st);
                     const id = String(b["id"]);

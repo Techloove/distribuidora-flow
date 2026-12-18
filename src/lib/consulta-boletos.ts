@@ -34,9 +34,11 @@ export function consultaBoletos(
   modalidade: string,
   hoje: string,
   status: string,
+  ids?: string[],
 ) {
   const prioridade = status === "vencido";
   return queryOptions({
+    staleTime: 60_000,
     retry: (tentativa, erro) => tentativa < 1 && !erroTempoConsulta(erro),
     queryKey: [
       ...[
@@ -47,8 +49,9 @@ export function consultaBoletos(
         prioridade ? hoje : status || "completa",
       ],
       modalidade,
+      ids ?? null,
     ],
-    enabled: !!client && !!usuario,
+    enabled: !!client && !!usuario && (!ids || ids.length > 0),
     queryFn: async ({ signal }) => {
       // O histórico de cada boleto envolve várias relações. Em timeout, retomar só a página afetada.
       const rows = await lerPaginas<Row>(
@@ -67,6 +70,7 @@ export function consultaBoletos(
             .limit(30, { referencedTable: "operacoes_sicoob" })
             .order("vencimento", { ascending: prioridade })
             .order("id");
+          if (ids) query = query.in("id", ids);
           if (centro) query = query.eq("centro_id", centro);
           // O banco também pode sinalizar atraso antes de a data local refletir a mudança.
           if (prioridade)

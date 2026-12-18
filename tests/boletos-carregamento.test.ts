@@ -110,3 +110,33 @@ test("Liquidados retoma após timeout sem perder ou repetir boletos e não mistu
   expect(urls.at(-1)?.searchParams.get("status")).toBe("in.(baixado,cancelado)");
   cache.clear();
 });
+
+test("detalhes só dos IDs da página, com reaproveitamento e invalidação financeira", async () => {
+  const urls: URL[] = [];
+  const client = createClient("https://teste.invalid", "anon", {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: async (input) => {
+        const url = new URL(String(input));
+        urls.push(url);
+        const ids = url.searchParams.get("id")!.slice(4, -1).split(",");
+        return Response.json(ids.map((id) => ({ id })));
+      },
+    },
+  });
+  const cache = new QueryClient();
+  const ler = (status: string, ids: string[]) =>
+    cache.fetchQuery(consultaBoletos(client, "u", "loja", "todos", "2026-12-18", status, ids));
+  const primeira = Array.from({ length: 40 }, (_, i) => String(i));
+  expect(await ler("liquidado", primeira)).toHaveLength(40);
+  await ler("cancelados", ["70"]);
+  await ler("liquidado", ["40", "41"]);
+  await ler("liquidado", primeira);
+  expect(urls).toHaveLength(3);
+  expect(urls[0]!.searchParams.get("id")).toBe("in.(" + primeira.join(",") + ")");
+  expect(urls[1]!.searchParams.get("status")).toBe("in.(baixado,cancelado)");
+  await cache.invalidateQueries({ queryKey: ["boletos"] });
+  await ler("liquidado", primeira);
+  expect(urls).toHaveLength(4);
+  cache.clear();
+});

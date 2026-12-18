@@ -1,6 +1,6 @@
 # Manual do usuário — Caparaó System
 
-Versão 1.85.4 · 2026-12-18
+Versão 1.85.5 · 2026-12-18
 
 Este manual orienta o uso; não concede acesso aos módulos. Consulte a versão atual em Ajuda → Manual do usuário no sistema.
 
@@ -408,7 +408,7 @@ Entenda os cuidados com documentos bancários e fiscais.
 9. Em Boletos, use Representante, Rota do pedido, Forma de pagamento do pedido e Data do pedido de/até para combinar a carteira financeira com os dados comerciais. O representante é o vinculado ao pedido, não o responsável atual do cadastro do cliente. Os filtros combinam com banco, cliente, valores, emissão, vencimento e liquidação; os cartões de totais também acompanham a seleção. A situação do boleto seleciona a listagem. As opções comerciais vêm dos pedidos acessíveis dos boletos da loja/modalidade atual, sem duplicar por parcela nem exigir cadastro ativo. Boletos sem pedido acessível permanecem na consulta geral e deixam de aparecer ao aplicar um filtro que depende do pedido. Limpar remove os filtros comerciais e volta à situação inicial. No celular, abra Mostrar filtros.
 10. Ao apontar para Boletos no menu, usar o teclado ou tocar na opção, o sistema pode iniciar a leitura dos vencidos da loja e modalidade selecionadas. Essa leitura não envia comandos aos bancos.
 11. Os cartões mostram quantidade e valor nesta ordem — Em aberto, Vencidos, Liquidados e Cancelados. Em aberto inclui os vencidos. Selecionar uma situação muda apenas a lista. Os demais filtros se aplicam também aos cartões.
-12. Ao alternar a situação, a lista consulta os boletos em lotes menores. Se a leitura demorar demais, o sistema tenta novamente com um lote reduzido. Se o erro persistir, use Tentar novamente para manter os filtros.
+12. Ao alternar os cartões, a tela reaproveita o resumo e mostra até 40 boletos por página. Use Anterior e Próxima para navegar. Os detalhes podem carregar depois dos valores. O botão Imprimir prepara todos os boletos do filtro, incluindo as outras páginas. Se a leitura demorar demais, o sistema tenta novamente com um lote reduzido. Se o erro persistir, use Tentar novamente para manter os filtros.
 13. Em Boletos, Limpar também remove a restrição do atalho para boleto, título, pedido ou cliente e mantém a loja e a modalidade. Ao entrar pelo menu ou limpar os filtros, a lista abre em Vencido, começando pelo vencimento mais antigo. Os demais totais e filtros carregam em segundo plano. Escolha Boletos registrados (em aberto) para incluir os que ainda vão vencer. Use o cartão Liquidados ou o filtro Situação para consultar pagos e outras situações; Todos mostra todas. Atalhos para um boleto, título, pedido ou cliente preservam o contexto mesmo quando o boleto já está pago. Cada linha mostra emissão, vencimento, liquidação, valor emitido, valor recebido e tarifas confirmadas. Abra Opções para consultar o Sicredi, copiar a linha digitável e acessar as demais ações daquele boleto.
 14. A lista começa pelo primeiro vencimento, em ordem crescente de cima para baixo, inclusive ao limpar os filtros. Em Ordenar por, escolha outra ordem de emissão ou vencimento se necessário. A ordenação respeita os filtros e mantém datas ausentes no final.
 15. Após confirmação da alteração de vencimento pelo Sicredi, a data aparece destacada em azul com Vencimento alterado na listagem. Em Opções, as tags mostram a data anterior e a nova, com a alteração mais recente primeiro. Solicitações pendentes, inconclusivas e recusadas não recebem essa marcação; o histórico respeita as permissões financeiras e de loja.
@@ -640,6 +640,12 @@ Cuidados:
 ## Histórico de versões
 
 Notas preservadas desde a primeira versão numerada. Consulte as instruções atuais para operar o sistema.
+
+### v1.85.5 · 2026-12-18 · Agilizar a troca de cartões e a listagem dos boletos
+
+Motivo da atualização: Reduzir a espera ao alternar cartões e evitar a montagem de centenas de linhas de uma vez.
+
+- A lista exibe 40 boletos por página e reaproveita os dados recentes. Os vencidos mantêm prioridade. Os cartões e o botão Imprimir consideram todo o filtro.
 
 ### v1.85.4 · 2026-12-18 · Conciliar diferenças positivas de centavos no Sicredi e Sicoob
 

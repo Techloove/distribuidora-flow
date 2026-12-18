@@ -1,5 +1,14 @@
 [
   {
+    "versao": "1.85.5",
+    "data": "2026-12-18",
+    "titulo": "Agilizar a troca de cartões e a listagem dos boletos",
+    "motivo": "Reduzir a espera ao alternar cartões e evitar a montagem de centenas de linhas de uma vez.",
+    "novidades": [
+      "A lista exibe 40 boletos por página e reaproveita os dados recentes. Os vencidos mantêm prioridade. Os cartões e o botão Imprimir consideram todo o filtro."
+    ]
+  },
+  {
     "versao": "1.85.4",
     "data": "2026-12-18",
     "titulo": "Conciliar diferenças positivas de centavos no Sicredi e Sicoob",
