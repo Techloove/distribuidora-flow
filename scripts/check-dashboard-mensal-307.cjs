@@ -75,7 +75,42 @@ const fs = require("node:fs"),
       await scalar("select jsonb_agg(to_jsonb(p) order by id) from pedidos p"),
       antes,
     );
+    const blocos = fs.readFileSync("db/fase406_dashboard_blocos.sql", "utf8");
+    await db.exec(blocos);
+    await db.exec(blocos);
+    async function conferir(sufixo, esperado) {
+      const resumo = {};
+      for (const bloco of ["vendas", "receber", "pagar", "comissoes", "cadastros", "estoque"])
+        Object.assign(
+          resumo,
+          await scalar("select dashboard_bloco_406" + sufixo + "($1,$2,$3)", [
+            id(10),
+            "2026-11-01",
+            bloco,
+          ]),
+        );
+      assert.deepEqual(
+        { ...resumo, mes: esperado.mes, inicio: esperado.inicio, fim: esperado.fim },
+        esperado,
+      );
+    }
+    await assert.rejects(
+      () => scalar("select dashboard_bloco_406($1,$2,'vendas')", [id(11), "2026-11-01"]),
+      /Centro nao autorizado/,
+    );
     const nov = await scalar("select dashboard_resumo_mes_307($1,$2)", [id(10), "2026-11-01"]);
+    await conferir("", nov);
+    await db.exec("alter view vw_contas_receber_efetivas_299 rename to receber_indisponivel");
+    await assert.rejects(
+      () => scalar("select dashboard_bloco_406($1,$2,'receber')", [id(10), "2026-11-01"]),
+      { code: "42P01" },
+    );
+    assert.equal(
+      (await scalar("select dashboard_bloco_406($1,$2,'vendas')", [id(10), "2026-11-01"]))
+        .vendasConfirmadas,
+      nov.vendasConfirmadas,
+    );
+    await db.exec("alter view receber_indisponivel rename to vw_contas_receber_efetivas_299");
     assert.equal(Number(nov.vendasConfirmadas), 500);
     assert.equal(Number(nov.receber), 50);
     assert.equal(Number(nov.pagar), 50);
@@ -108,6 +143,7 @@ const fs = require("node:fs"),
       id(10),
       "2026-11-01",
     ]);
+    await conferir("_mod_300", inter);
     assert.equal(Number(inter.vendasConfirmadas), 300);
     assert.equal(Number(inter.receber), 0);
     assert.equal(Number(inter.comissoes), 0);

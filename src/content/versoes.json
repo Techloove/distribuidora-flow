@@ -1,5 +1,14 @@
 [
   {
+    "versao": "1.85.3",
+    "data": "2026-12-18",
+    "titulo": "Carregar os indicadores mensais do Dashboard por área",
+    "motivo": "Manter os demais indicadores disponíveis quando uma das consultas do Dashboard falhar.",
+    "novidades": [
+      "Instale a fase 406 para consultar vendas, recebimentos, pagamentos, comissões, cadastros e estoque separadamente. O aviso identifica a área e o código do erro."
+    ]
+  },
+  {
     "versao": "1.85.2",
     "data": "2026-12-17",
     "titulo": "Aplicar os filtros da lista aos cartões de Contas a Receber e a Pagar",

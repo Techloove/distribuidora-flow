@@ -1,6 +1,6 @@
 # Manual do usuário — Caparaó System
 
-Versão 1.85.2 · 2026-12-17
+Versão 1.85.3 · 2026-12-18
 
 Este manual orienta o uso; não concede acesso aos módulos. Consulte a versão atual em Ajuda → Manual do usuário no sistema.
 
@@ -47,7 +47,7 @@ Cuidados:
 
 Abra no mês atual e consulte períodos anteriores sem misturar os indicadores.
 
-1. O Dashboard abre sempre no mês atual de São Paulo. O mês consultado aparece acima dos cartões. Use Mês anterior, Mês seguinte, o seletor de mês ou Mês atual para navegar. Meses futuros ficam bloqueados.
+1. Com a fase 406, cada área do Dashboard carrega separadamente. Se uma consulta falhar, confira a área e o código do aviso e clique em Atualizar painel. Um traço indica valor indisponível. O Dashboard abre sempre no mês atual de São Paulo. O mês consultado aparece acima dos cartões. Use Mês anterior, Mês seguinte, o seletor de mês ou Mês atual para navegar. Meses futuros ficam bloqueados.
 2. Vendas aprovadas considera a data comercial do pedido no mês selecionado. Em digitação/análise mostra somente pedidos desse período; orçamentos não entram. As comissões pendentes usam o mês da aprovação, conforme a regra de competência.
 3. A receber e A pagar mostram o saldo pendente atual dos títulos com vencimento no mês consultado. O destaque vencido também pertence a esse mês. A consulta de um mês passado não reconstitui o saldo bancário ou a situação de pagamentos naquela época.
 4. O ranking de rotas, representantes e produtos usa o início e o fim do mês selecionado. Loja e modalidade continuam limitando os indicadores. No painel do representante, o cartão mensal acompanha o seletor; o total e a tabela anual continuam identificados pelo ano.
@@ -640,6 +640,12 @@ Cuidados:
 ## Histórico de versões
 
 Notas preservadas desde a primeira versão numerada. Consulte as instruções atuais para operar o sistema.
+
+### v1.85.3 · 2026-12-18 · Carregar os indicadores mensais do Dashboard por área
+
+Motivo da atualização: Manter os demais indicadores disponíveis quando uma das consultas do Dashboard falhar.
+
+- Instale a fase 406 para consultar vendas, recebimentos, pagamentos, comissões, cadastros e estoque separadamente. O aviso identifica a área e o código do erro.
 
 ### v1.85.2 · 2026-12-17 · Aplicar os filtros da lista aos cartões de Contas a Receber e a Pagar
 

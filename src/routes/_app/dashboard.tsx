@@ -9,7 +9,7 @@ import { CentralPendencias } from "@/components/central-pendencias";
 import { PainelRepresentante } from "@/components/painel-representante";
 import { perfilPainel } from "@/lib/painel-trabalho";
 import { useAcesso } from "@/lib/permissoes";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AlertTriangle, ClipboardList, Coins, Package, Users, Wallet } from "lucide-react";
 
@@ -68,32 +68,65 @@ function Dashboard() {
   }[perfil];
   const { centro, isLoading: centrosLoading, error: centroError } = useCentroValido();
 
-  const data = useQuery({
-    queryKey: [...["dashboard", user?.id, centro, mes], getModalidade()],
-    enabled: !!client && !centrosLoading && !centroError,
+  type Resumo = {
+    clientes: number;
+    produtos: number;
+    pedidosAbertos: number;
+    vendasConfirmadas: number;
+    receber: number;
+    receberVencido: number;
+    pagar: number;
+    pagarVencido: number;
+    comissoes: number;
+    alertas: Row[];
+  };
+  const chave = ["dashboard", user?.id, centro, mes, getModalidade()];
+  const habilitado = !!client && !!user && !centrosLoading && !centroError;
+  const parametros = { _centro_id: centro || null, _mes: mes + "-01" };
+  const areas = [
+    ["vendas", "Vendas"],
+    ["receber", "Contas a receber"],
+    ["pagar", "Contas a pagar"],
+    ["comissoes", "Comissões"],
+    ["cadastros", "Cadastros"],
+    ["estoque", "Estoque"],
+  ] as const;
+  const blocos = useQueries({
+    queries: areas.map(([bloco]) => ({
+      queryKey: [...chave, "406", bloco],
+      enabled: habilitado,
+      retry: (tentativa: number, erro: Error) =>
+        tentativa < 1 && ["57014", "REDE"].includes(erro.message),
+      queryFn: async ({ signal }: { signal: AbortSignal }) => {
+        const result = await client!
+          .rpc("dashboard_bloco_406", { ...parametros, _bloco: bloco })
+          .abortSignal(signal);
+        if (result.error) throw new Error(result.error.code || "REDE");
+        return result.data as Partial<Resumo>;
+      },
+    })),
+  });
+  // Mantém a consulta anterior disponível durante a instalação da fase 406.
+  const legado = blocos.some((b) => b.error?.message === "PGRST202");
+  const anterior = useQuery({
+    queryKey: [...chave, "307"],
+    enabled: habilitado && legado,
+    retry: 1,
     queryFn: async () => {
-      const result = await client!.rpc("dashboard_resumo_mes_307", {
-        _centro_id: centro || null,
-        _mes: `${mes}-01`,
-      });
-      if (result.error) throw new Error("Não foi possível atualizar os indicadores.");
-      return result.data as {
-        clientes: number;
-        produtos: number;
-        pedidosAbertos: number;
-        vendasConfirmadas: number;
-        receber: number;
-        receberVencido: number;
-        pagar: number;
-        pagarVencido: number;
-        comissoes: number;
-        alertas: Row[];
-      };
+      const result = await client!.rpc("dashboard_resumo_mes_307", parametros);
+      if (result.error) throw new Error(result.error.code || "REDE");
+      return result.data as Resumo;
     },
   });
-
-  const d = data.data;
-
+  const d: Partial<Resumo> = legado
+    ? (anterior.data ?? {})
+    : Object.assign({}, ...blocos.map((b) => b.data));
+  const falhas = legado
+    ? anterior.error
+      ? ["Resumo mensal (" + anterior.error.message + "). Confira a instalação da fase 406"]
+      : []
+    : blocos.flatMap((b, i) => (b.error ? [areas[i]![1] + " (" + b.error.message + ")"] : []));
+  const atualizando = anterior.isFetching || blocos.some((b) => b.isFetching);
   return (
     <ErpLayout
       title={rotulo}
@@ -117,15 +150,16 @@ function Dashboard() {
         </div>
         <button
           onClick={() => {
-            void data.refetch();
+            if (centroError) void qc.invalidateQueries({ queryKey: ["centros", "permitidos"] });
+            else void qc.invalidateQueries({ queryKey: chave });
             void qc.invalidateQueries({ queryKey: ["painel-representante"] });
             void qc.invalidateQueries({ queryKey: ["dashboard_rankings_mes_307"] });
             void qc.invalidateQueries({ queryKey: ["vw_fluxo_operacional"] });
           }}
-          disabled={data.isFetching}
+          disabled={atualizando}
           className="rounded-xl border border-white/30 px-4 py-2 text-sm hover:bg-white/10 disabled:opacity-50"
         >
-          {data.isFetching ? "Atualizando…" : "Atualizar painel"}
+          {atualizando ? "Atualizando…" : "Atualizar painel"}
         </button>
       </section>
       <section aria-label="Período do dashboard" className="mb-6 rounded-2xl border bg-card p-4">
@@ -186,13 +220,16 @@ function Dashboard() {
           a situação atual.
         </p>
       </section>
-      {(data.isError || centroError) && (
+      {(falhas.length > 0 || centroError) && (
         <div
           role="alert"
           className="mb-5 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm"
         >
-          Não foi possível carregar os indicadores. Tente atualizar o painel ou contate o
-          administrador.
+          {centroError
+            ? "Não foi possível consultar as lojas permitidas."
+            : "Falha ao atualizar " + falhas.join(", ") + "."}{" "}
+          {falhas.some((f) => f.includes("57014")) && "O banco excedeu o tempo de consulta."} Clique
+          em Atualizar painel.
         </div>
       )}
       {perfil === "representante" && <PainelRepresentante mesSelecionado={mes} />}
@@ -200,34 +237,38 @@ function Dashboard() {
         {acesso.pode("/pedidos") && perfil !== "representante" && (
           <Kpi
             label="Vendas aprovadas no mês"
-            value={d ? brl(d.vendasConfirmadas) : "—"}
+            value={d.vendasConfirmadas != null ? brl(d.vendasConfirmadas) : "—"}
             icon={ClipboardList}
             to="/pedidos"
-            hint={d ? `${d.pedidosAbertos} pedidos em digitação/análise no mês` : undefined}
+            hint={
+              d.pedidosAbertos != null
+                ? `${d.pedidosAbertos} pedidos em digitação/análise no mês`
+                : undefined
+            }
           />
         )}
         {acesso.pode("/receber") && perfil !== "representante" && (
           <Kpi
             label="A receber · vencimentos do mês"
-            value={d ? brl(d.receber) : "—"}
+            value={d.receber != null ? brl(d.receber) : "—"}
             icon={Wallet}
             to="/receber"
-            hint={d ? `${brl(d.receberVencido)} vencido` : undefined}
+            hint={d.receberVencido != null ? `${brl(d.receberVencido)} vencido` : undefined}
           />
         )}
         {acesso.pode("/pagar") && perfil !== "representante" && (
           <Kpi
             label="A pagar · vencimentos do mês"
-            value={d ? brl(d.pagar) : "—"}
+            value={d.pagar != null ? brl(d.pagar) : "—"}
             icon={Coins}
             to="/pagar"
-            hint={d ? `${brl(d.pagarVencido)} vencido` : undefined}
+            hint={d.pagarVencido != null ? `${brl(d.pagarVencido)} vencido` : undefined}
           />
         )}
         {acesso.pode("/comissoes") && (
           <Kpi
             label="Comissões pendentes do mês"
-            value={d ? brl(d.comissoes) : "—"}
+            value={d.comissoes != null ? brl(d.comissoes) : "—"}
             icon={Users}
             to="/comissoes"
             hint="Previstas e liberadas · aprovação no mês"
@@ -244,7 +285,7 @@ function Dashboard() {
             {acesso.pode("/pessoas") && (
               <Kpi
                 label="Clientes"
-                value={d ? String(d.clientes) : "—"}
+                value={d.clientes != null ? String(d.clientes) : "—"}
                 icon={Users}
                 to="/pessoas"
               />
@@ -252,7 +293,7 @@ function Dashboard() {
             {acesso.pode("/produtos") && (
               <Kpi
                 label="Produtos"
-                value={d ? String(d.produtos) : "—"}
+                value={d.produtos != null ? String(d.produtos) : "—"}
                 icon={Package}
                 to="/produtos"
               />
@@ -273,9 +314,11 @@ function Dashboard() {
             <AlertTriangle className="size-4 text-destructive" />
             Alertas de estoque mínimo
           </h2>
-          {!d ? (
+          {!d.alertas ? (
             <p className="mt-2 text-sm text-muted-foreground">
-              {data.isError ? "Dados indisponíveis." : "Carregando…"}
+              {centroError || (legado ? anterior.isError : blocos[5]?.isError)
+                ? "Dados indisponíveis."
+                : "Carregando…"}
             </p>
           ) : d.alertas.length === 0 ? (
             <p className="mt-2 text-sm text-muted-foreground">
